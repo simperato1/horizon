@@ -1,11 +1,11 @@
 import * as L from './logic.js';
 import * as db from './db.js';
-import { lakeScene, canoeResting, canoeMotion, banner, pitch, body, glass } from './art.js';
+import { lakeScene, banner, pitch, body, glass } from './art.js';
 import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '23';
+const APP_RELEASE = '27';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -43,7 +43,7 @@ async function checkForUpdates(manual=false){
 
 const DEFAULTS = { calorieGoal:null, name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
 let S = { ...DEFAULTS }, R = [];
-const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, lakeOunces: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, pageMotion: null };
+const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, pageMotion: null };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const now = () => new Date();
@@ -58,7 +58,6 @@ function syncAtmosphere(at=now()) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',vars['--bg']);
   const reminder=document.querySelector('#weigh-reminder');
   if(reminder)reminder.hidden=!L.weighInDue(R,at);
-  document.querySelector('#s-today > .scene')?.classList.toggle('canoe-night',canoeResting(at));
   const heading=document.querySelector('#hero-greeting');
   const message=greeting(at);
   if(heading&&heading.textContent!==message)heading.textContent=message;
@@ -206,10 +205,9 @@ function dashboard(d, oz) {
 function heroView(){
   const d = today(), oz = waterToday(), progress = Math.min(1,oz/Math.max(1,S.waterGoal));
   const sameDay=ui.lakeDay===d, previous=sameDay?(ui.lake??progress):progress;
-  const motion=canoeMotion({progress,previous,ounces:oz,previousOunces:ui.lakeOunces??oz,sameDay});
-  // A fresh launch/day starts quietly; only a new entry reacts.
-  ui.lake=progress;ui.lakeDay=d;ui.lakeOunces=oz;
-  const canoe={...motion,night:canoeResting(now()),phase:Date.now()/1000};
+  // Both the water and boat rise together. The boat itself only rocks.
+  ui.lake=progress;ui.lakeDay=d;
+  const canoe={phase:Date.now()/1000};
   return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>`;
 }
 V.today = () => {
@@ -561,14 +559,7 @@ function toggleGym(date,name){
   gymQueue=gymQueue.catch(()=>{}).then(run);
   return gymQueue;
 }
-let helloTimer;
 const A = {
-  helloCanoe: ()=>{
-    const scene=$('#s-today > .scene');if(!scene)return;
-    clearTimeout(helloTimer);scene.classList.remove('canoe-hello');
-    void scene.getBoundingClientRect();scene.classList.add('canoe-hello');
-    helloTimer=setTimeout(()=>scene.classList.remove('canoe-hello'),2200);
-  },
   go: (b) => go(b.dataset.v),
   shiftSection: b=>shiftSection(Number(b.dataset.v)),
   sectionToday: (b) => { ui.days[b.dataset.v] = null; go(b.dataset.v); },
@@ -723,8 +714,6 @@ function render(discardDrafts=false) {
   const changing=ui.pageMotion;
   $('#view').innerHTML=shell();ui.pageMotion=null;
   syncAtmosphere();
-  const scene=$('#s-today > .scene');
-  if(scene?.classList.contains('canoe-splashing'))setTimeout(()=>scene.classList.remove('canoe-splashing','canoe-celebrating'),2800);
   fields().forEach(el=>{const k=fieldKey(el);if(pageDrafts.has(k))el.value=pageDrafts.get(k);if(el.hasAttribute?.('data-sleep-slider'))updateSleepSlider(el);});
   const tabs=$('#section-tabs');
   if(tabs){
@@ -764,11 +753,6 @@ document.addEventListener('touchstart', e=>{if(e.target.closest('#recap-stage')&
 document.addEventListener('touchend',e=>{if(!storyTouch)return;const t=e.changedTouches[0],dx=t.clientX-storyTouch[0],dy=t.clientY-storyTouch[1];storyTouch=null;if(ui.view==='wrapped'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)A.wrapStep({dataset:{v:dx<0?'1':'-1'}});},{passive:true});
 document.addEventListener('touchcancel',()=>{storyTouch=null;},{passive:true});
 document.addEventListener('click', (e) => { if(Date.now()<suppressSectionClickUntil&&e.target.closest('#section-content')){e.preventDefault();return;} const b = e.target.closest('[data-a]'); if (b && !b.disabled) { ui.day = ui.days[b.closest('[data-sec]')?.dataset.sec] || null; A[b.dataset.a]?.(b); } });
-document.addEventListener('keydown',e=>{
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.scene[data-a="helloCanoe"]')){
-    e.preventDefault();A.helloCanoe();
-  }
-});
 document.addEventListener('submit', (e) => { e.preventDefault(); submitted = e.target.dataset.f; SUBMIT[e.target.dataset.f]?.(Object.fromEntries(new FormData(e.target)), e.target); });
 document.addEventListener('input', (e) => { if(e.target.hasAttribute?.('data-sleep-slider'))updateSleepSlider(e.target); if (e.target.id === 'place') { ui.q = e.target.value; $('#chips').innerHTML = chips(); } });
 document.addEventListener('change', async (e) => {
