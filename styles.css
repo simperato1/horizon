@@ -475,8 +475,8 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .canoe-route{animation:canoe-cruise 44s ease-in-out infinite;animation-delay:var(--route-delay,0s)}
 @keyframes canoe-cruise{
   0%,50%,100%{transform:translate(235px,0px)}
-  25%{transform:translate(275px,1px)}
-  75%{transform:translate(205px,-1px)}
+  21%,25%{transform:translate(289px,1px)}
+  71%,75%{transform:translate(188px,-1px)}
 }
 .canoe-facing{animation:canoe-turn 44s steps(1,end) infinite;animation-delay:var(--route-delay,0s);transform-origin:0 0}
 @keyframes canoe-turn{0%,100%{transform:scaleX(1)}25%{transform:scaleX(-1)}75%{transform:scaleX(1)}}
@@ -495,11 +495,11 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 @keyframes canoe-splash{0%{opacity:0;transform:translateY(4px) scale(.75)}22%{opacity:.95;transform:translateY(-6px) scale(1)}100%{opacity:0;transform:translateY(8px) scale(1.35)}}
 .canoe-celebrating .canoe-celebration{animation:canoe-sparkle 2.6s ease-out both}
 @keyframes canoe-sparkle{0%{opacity:0;transform:translateY(7px) scale(.8)}25%,65%{opacity:1;transform:translateY(-4px) scale(1)}100%{opacity:0;transform:translateY(-14px) scale(1.12)}}
-.canoe-celebrating .canoe-woodstock{animation:canoe-hop .74s ease-in-out 3;transform-box:fill-box;transform-origin:50% 100%}
+.canoe-celebrating .canoe-woodstock{animation:canoe-hop .74s ease-in-out 3;transform-origin:0 0}
 @keyframes canoe-hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-25px) rotate(7deg)}}
 .canoe-celebrating .canoe-paddle{animation:canoe-cheer 2.4s ease-in-out both}
 @keyframes canoe-cheer{0%,100%{transform:rotate(0)}30%,65%{transform:rotate(55deg)}}
-.canoe-night .canoe-route,.canoe-night .canoe-facing{animation-play-state:paused}
+.canoe-night .canoe-route,.canoe-night .canoe-facing{animation:none;transform-origin:0 0}.canoe-night .canoe-route{transform:translate(235px,0)}.canoe-night .canoe-facing{transform:scaleX(1)}
 .canoe-night:not(.canoe-celebrating) .canoe-paddle{animation:none;transform:rotate(-16deg)}
 .canoe-night .canoe-wake,.canoe-night .canoe-stroke-ripple{animation:none;opacity:.12}
 .canoe-night .canoe-sleep{animation:canoe-zzz 5s ease-in-out infinite;animation-delay:var(--sleep-delay,0s)}
@@ -508,7 +508,7 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
  .canoe-night .canoe-sleep{opacity:.7}
  .canoe-splashing .canoe-splash,.canoe-celebrating .canoe-celebration{opacity:.65}
 }
-.canoe-splashing:not(.canoe-celebrating) .canoe-woodstock{animation:canoe-small-hop .7s ease-in-out both;transform-box:fill-box;transform-origin:50% 100%}
+.canoe-splashing:not(.canoe-celebrating) .canoe-woodstock{animation:canoe-small-hop .7s ease-in-out both;transform-origin:0 0}
 @keyframes canoe-small-hop{0%,100%{transform:translateY(0)}42%{transform:translateY(-9px) rotate(3deg)}}
 
 /* Horizon pages: matching the Logs swipe-and-glass interaction, with Horizon's
@@ -558,3 +558,54 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .calorie-target-track span{display:block;height:100%;border-radius:12px;background:var(--aqua);transition:width .25s ease}
 .calorie-target>small{color:#f8fbff;font-size:14px}
 .calorie-target-set{border:1px solid var(--line);border-radius:14px;color:var(--sun);background:color-mix(in srgb,var(--card) 82%,white 18%);font-weight:600}
+
+/* Living lake v2. Independent head/foot pivots keep the original artwork
+   together. Long, phase-aligned loops avoid the same gesture on every tab. */
+.canoe-snoopy-head,.canoe-head-reaction,.canoe-bird-idle,.canoe-woodstock{transform-origin:0 0;transform-box:view-box}
+.canoe-snoopy-head{animation:snoopy-look 8s ease-in-out infinite;animation-delay:var(--nod-delay,0s)}
+@keyframes snoopy-look{
+  0%,13%,35%,65%,100%{transform:rotate(0deg)}
+  20%,26%{transform:translateY(-1px) rotate(-5deg)}
+  48%,54%{transform:rotate(4deg)}
+  81%,87%{transform:translateY(-1px) rotate(-3deg)}
+}
+.canoe-bird-idle{animation:woodstock-explore 22s ease-in-out infinite;animation-delay:var(--bird-delay,0s)}
+@keyframes woodstock-explore{
+  0%,10%,21%,39%,74%,93%,100%{transform:translate(0,0) rotate(0deg)}
+  14%{transform:translate(1px,-12px) rotate(-5deg)}
+  17%{transform:translate(3px,-4px) rotate(4deg)}
+  45%{transform:translate(28px,-28px) rotate(10deg)}
+  52%{transform:translate(63px,-65px) rotate(-7deg)}
+  58%{transform:translate(35px,-92px) rotate(-13deg)}
+  64%{transform:translate(5px,-57px) rotate(8deg)}
+  69%{transform:translate(-1px,-16px) rotate(-4deg)}
+  96%{transform:translate(0,-10px) rotate(5deg)}
+}
+.canoe-flutter{opacity:0;animation:woodstock-flutter 22s ease-in-out infinite;animation-delay:var(--bird-delay,0s)}
+@keyframes woodstock-flutter{0%,39%,74%,100%{opacity:0;transform:translate(0,0)}45%,64%{opacity:.7;transform:translate(20px,-22px)}52%,58%{opacity:.8;transform:translate(48px,-49px)}}
+.canoe-splashing .canoe-bird-idle,.canoe-celebrating .canoe-bird-idle,.canoe-hello .canoe-bird-idle{animation:none;transform:none}
+.canoe-splashing .canoe-flutter,.canoe-celebrating .canoe-flutter,.canoe-hello .canoe-flutter{animation:none;opacity:0}
+.canoe-splashing .canoe-head-reaction{animation:snoopy-surprise .8s ease-out both}
+@keyframes snoopy-surprise{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}55%{transform:rotate(4deg)}}
+.canoe-celebrating .canoe-head-reaction{animation:snoopy-yes .6s ease-in-out 3}
+@keyframes snoopy-yes{0%,100%{transform:rotate(0deg)}42%{transform:rotate(7deg)}72%{transform:rotate(-5deg)}}
+.canoe-hello-hearts,.canoe-hello-ring{opacity:0;pointer-events:none}
+.canoe-hello .canoe-head-reaction{animation:snoopy-yes .65s ease-in-out 3}
+.canoe-hello .canoe-woodstock{animation:canoe-hop .68s ease-in-out 3}
+.canoe-hello .canoe-hello-hearts{animation:hello-hearts 2s ease-out both}
+.canoe-hello .canoe-hello-ring{animation:hello-ring 1.3s ease-out both;transform-origin:0 7px}
+@keyframes hello-hearts{0%{opacity:0;transform:translateY(10px) scale(.8)}23%,63%{opacity:1;transform:translateY(-4px) scale(1)}100%{opacity:0;transform:translateY(-22px) scale(1.15)}}
+@keyframes hello-ring{0%{opacity:0;transform:scale(.8)}28%{opacity:.75}100%{opacity:0;transform:scale(1.3)}}
+/* Nighttime rests consistently at the same lake position, even on tab changes. */
+.canoe-night .canoe-snoopy-head{animation:snoopy-sleepy 5.6s ease-in-out infinite;animation-delay:var(--breath-delay,0s)}
+@keyframes snoopy-sleepy{0%,100%{transform:rotate(4deg)}50%{transform:translateY(1px) rotate(6deg)}}
+.canoe-night .canoe-bird-idle{animation:woodstock-doze 5.6s ease-in-out infinite;animation-delay:var(--breath-delay,0s)}
+@keyframes woodstock-doze{0%,100%{transform:scaleY(.94)}50%{transform:scaleY(1)}}
+.canoe-night .canoe-flutter{animation:none;opacity:0}
+.canoe-night.canoe-hello .canoe-bird-idle,.canoe-night.canoe-splashing .canoe-bird-idle,.canoe-night.canoe-celebrating .canoe-bird-idle{animation:none}
+.canoe-hi{position:absolute;left:18px;bottom:14px;z-index:1;width:42px;height:42px;min-height:42px;border-radius:50%;font-size:19px;background:var(--dock);background:color-mix(in srgb,var(--dock) 83%,transparent);border:1px solid var(--line);box-shadow:0 4px 14px #03091f44}
+@media(prefers-reduced-motion:reduce){
+  .canoe-hello .canoe-hello-hearts{opacity:1}
+  .canoe-hello .canoe-hello-ring{opacity:.5}
+  .canoe-night .canoe-snoopy-head{transform:rotate(4deg)}
+}

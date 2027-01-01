@@ -34,7 +34,7 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
 <!-- Separate the paddle and bird from the existing artwork with runtime masks.
      The water and boat share precisely the same height and rise animation. -->
 <g class="canoe-level tide" style="--lake-from:${from}px;--lake-to:${y}px;transform:translateY(${y}px)">
- <g class="canoe-route" style="--route-delay:${delay(44)};--row-delay:${delay(2.8)};--bob-delay:${delay(4.4)};--sleep-delay:${delay(5)};transform:translate(235px,0px)">
+ <g class="canoe-route" style="--route-delay:${delay(44)};--row-delay:${delay(2.8)};--bob-delay:${delay(4.4)};--sleep-delay:${delay(5)};--nod-delay:${delay(8)};--bird-delay:${delay(22)};--breath-delay:${delay(5.6)};transform:translate(235px,0px)">
   <g class="canoe-facing">
    <g class="canoe-wake" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-linecap="round">
     <path d="M-65 8q18-4 43 0M-76 15q21-2 44 1M-45 21q13-3 26 0" stroke-width="1.2"/>
@@ -48,8 +48,10 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
        <clipPath id="canoe-hull-repair"><use href="#canoe-oar-cut"/></clipPath>
        <path id="canoe-bird-cut" d="M178 75H264V140L253 149 248 160 235 162H198L195 145 178 141Z"/>
        <clipPath id="canoe-bird-clip"><use href="#canoe-bird-cut"/></clipPath>
+       <path id="canoe-head-cut" d="M0 0H195V90L145 93 121 101 112 109 83 110 78 121 64 129H0Z"/>
+       <clipPath id="canoe-head-clip"><use href="#canoe-head-cut"/></clipPath>
        <mask id="canoe-art-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="228">
-        <rect width="320" height="228" fill="white"/><use href="#canoe-oar-cut" fill="black"/><use href="#canoe-bird-cut" fill="black"/>
+        <rect width="320" height="228" fill="white"/><use href="#canoe-oar-cut" fill="black"/><use href="#canoe-bird-cut" fill="black"/><use href="#canoe-head-cut" fill="black"/>
        </mask>
       </defs>
       <g clip-path="url(#canoe-hull-repair)" stroke="#201b19" stroke-linecap="round" stroke-linejoin="round">
@@ -60,7 +62,10 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
        <path d="M170 165Q210 165 232 162Q250 160 270 151L270 191H170Z" fill="#f65439" stroke-width="4"/>
       </g>
       <image href="./lake-boat.png" width="320" height="228" mask="url(#canoe-art-mask)"/>
-      <g class="canoe-woodstock" clip-path="url(#canoe-bird-clip)"><image href="./lake-boat.png" width="320" height="228"/></g>
+      <!-- Pivots are fixed at the collar and bird's feet to avoid sliding seams. -->
+      <g transform="translate(99 109)"><g class="canoe-head-reaction"><g class="canoe-snoopy-head"><g transform="translate(-99 -109)" clip-path="url(#canoe-head-clip)"><image href="./lake-boat.png" width="320" height="228"/></g></g></g></g>
+      <g transform="translate(222 154)"><g class="canoe-woodstock"><g class="canoe-bird-idle"><g transform="translate(-222 -154)" clip-path="url(#canoe-bird-clip)"><image href="./lake-boat.png" width="320" height="228"/></g></g></g></g>
+      <g class="canoe-flutter" fill="none" stroke="#ffe5a0" stroke-width="3" stroke-linecap="round"><path d="M241 67l9-10m-1 23 12-6m-4 20 12-1"/></g>
       <g transform="translate(110 158)"><g class="canoe-paddle"><g transform="translate(-110 -158)" stroke="#241b17" stroke-linejoin="round" stroke-linecap="round">
        <path d="M108 155 116 160 96 183Q98 196 86 212 76 227 61 226 45 226 42 215 36 205 53 188 68 175 87 176Z" fill="#d99852" stroke-width="4"/>
        <path d="M86 185Q70 201 62 215M80 184Q64 194 53 209M91 191Q81 206 73 217" fill="none" stroke-width="2.3"/>
@@ -69,6 +74,8 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
      <g class="canoe-stroke-ripple" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.6" stroke-linecap="round"><path d="M-40 8q9-4 20 0m-26 5q15-3 26 0"/><circle cx="-35" cy="4" r="1.4" fill="var(--reflection,#d0ecfc)" stroke="none"/></g>
     </g>
    </g>
+   <g class="canoe-hello-hearts" fill="#ffc4cc" stroke="#fff1df" stroke-width=".55"><path d="M-20-70C-34-80-22-87-20-79C-15-87-5-80-20-70Z"/><path d="M29-77C18-85 28-91 29-85C35-91 42-84 29-77Z"/><circle cx="2" cy="-88" r="2.2" fill="#fff3b5"/></g>
+   <g class="canoe-hello-ring" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.3"><ellipse cx="0" cy="7" rx="60" ry="7"/><ellipse cx="0" cy="11" rx="69" ry="10" opacity=".6"/></g>
    <g class="canoe-splash" fill="var(--reflection,#d0ecfc)" stroke="none"><circle cx="-30" cy="3" r="2.4"/><circle cx="-45" cy="-5" r="2"/><circle cx="-20" cy="-12" r="2.5"/><circle cx="29" cy="0" r="2.2"/><circle cx="43" cy="-7" r="1.8"/><path d="M-47 8q15-7 27 0m45 1q11-6 25 0" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.7"/></g>
    <g class="canoe-celebration" fill="#ffdf91" stroke="#fff1bb" stroke-width=".7">
     <path d="M-48-68l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5Z"/><path d="M47-80l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5Z"/><circle cx="13" cy="-89" r="3"/><circle cx="-18" cy="-81" r="2.2"/>

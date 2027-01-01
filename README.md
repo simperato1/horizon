@@ -1,12 +1,12 @@
 # Horizon
 
-Version 21 - Optional daily calorie target and intake progress (offline cache horizon-v24).
+Version 22 - Dark graphite icon and more living lake animations (offline cache horizon-v25).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_21.zip` in the Files app (tap it).
+1. Unzip `Horizon_22.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 21; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 22; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js and lake-boat.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -35,7 +35,7 @@ coaching notes are kept. Back up before updating.
 
 ## Home Screen icon
 
-This release replaces all three icon sizes with the green and white sunrise mark.
+This release replaces all three icon sizes with the dark graphite and white sunrise mark.
 The app itself keeps its existing day/night colors. iOS may retain the old icon
 on an already installed app. Do not remove the existing app just to refresh its
 icon unless you have first exported and verified a private backup; deleting an
@@ -180,9 +180,12 @@ Do not put personal details in the code, because the repository is public.
   bobs and rows; the paddle moves and wake ripples animate. The boat rises
   exactly with the lake as water is logged. A splash and rock play on a new
   water log, including once the goal has been reached. Crossing 100% adds a
-  brief golden sparkle, raised paddle and Woodstock hops.
+  brief golden sparkle, raised paddle, Snoopy nods and Woodstock hops.
+- In daylight Snoopy periodically looks around, and Woodstock hops and makes
+  short fluttering loops before landing. Tap the lake or the wave button
+  for a greeting with little hearts and ripples (no data is logged).
 - From 8 PM to 6 AM local time the route and paddle rest, with quiet bobbing and
-  floating Zs. The app honors the device's reduced-motion setting. No new
+  floating Zs, sleepy head nods and gentle breathing. The app honors the device's reduced-motion setting. No new
   network requests, audio, permissions, or storage changes.
 
 ## Swipeable pages and Calories

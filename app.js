@@ -5,7 +5,7 @@ import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '21';
+const APP_RELEASE = '22';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -210,7 +210,7 @@ function heroView(){
   // A fresh launch/day starts quietly; only a new entry reacts.
   ui.lake=progress;ui.lakeDay=d;ui.lakeOunces=oz;
   const canoe={...motion,night:canoeResting(now()),phase:Date.now()/1000};
-  return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>`;
+  return `<div class="hero" id="s-today" data-a="helloCanoe">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="canoe-hi" data-a="helloCanoe" aria-label="Say hi to Snoopy and Woodstock">👋</button><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>`;
 }
 V.today = () => {
   const d=today(),oz=waterToday();
@@ -561,7 +561,14 @@ function toggleGym(date,name){
   gymQueue=gymQueue.catch(()=>{}).then(run);
   return gymQueue;
 }
+let helloTimer;
 const A = {
+  helloCanoe: ()=>{
+    const scene=$('#s-today > .scene');if(!scene)return;
+    clearTimeout(helloTimer);scene.classList.remove('canoe-hello');
+    void scene.getBoundingClientRect();scene.classList.add('canoe-hello');
+    helloTimer=setTimeout(()=>scene.classList.remove('canoe-hello'),2200);
+  },
   go: (b) => go(b.dataset.v),
   shiftSection: b=>shiftSection(Number(b.dataset.v)),
   sectionToday: (b) => { ui.days[b.dataset.v] = null; go(b.dataset.v); },
@@ -716,6 +723,8 @@ function render(discardDrafts=false) {
   const changing=ui.pageMotion;
   $('#view').innerHTML=shell();ui.pageMotion=null;
   syncAtmosphere();
+  const scene=$('#s-today > .scene');
+  if(scene?.classList.contains('canoe-splashing'))setTimeout(()=>scene.classList.remove('canoe-splashing','canoe-celebrating'),2800);
   fields().forEach(el=>{const k=fieldKey(el);if(pageDrafts.has(k))el.value=pageDrafts.get(k);if(el.hasAttribute?.('data-sleep-slider'))updateSleepSlider(el);});
   const tabs=$('#section-tabs');
   if(tabs){
