@@ -1,12 +1,12 @@
 # Horizon
 
-Version 29 - Relaxed, closed-eye nighttime canoe poses (offline cache horizon-v32).
+Version 30 - Darker Home Screen icon for Clear Light appearance (offline cache horizon-v33).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_29.zip` in the Files app (tap it).
+1. Unzip `Horizon_30.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 29; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 30; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js, lake-boat.png, couple-boat.png and couple-boat-night.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -35,7 +35,7 @@ coaching notes are kept. Back up before updating.
 
 ## Home Screen icon
 
-This release retains the existing graphite Home Screen icon.
+This release darkens the source Home Screen icon to true black with the established white sunrise mark. iOS controls the final appearance in Clear Light mode, so the result may vary by wallpaper and device.
 The app itself keeps its existing day/night colors. iOS may retain the old icon
 on an already installed app. Do not remove the existing app just to refresh its
 icon unless you have first exported and verified a private backup; deleting an
