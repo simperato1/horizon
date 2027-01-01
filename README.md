@@ -1,6 +1,6 @@
 # Horizon
 
-Version 18 - Collapsible Sleep panel and shortcut navigation (offline cache horizon-v21).
+Version 19 - Animated canoe, paddle, water reactions and nighttime rest (offline cache horizon-v22).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 18; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 19; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js and lake-boat.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -174,3 +174,13 @@ Plain HTML, CSS and JavaScript, no build step. `app.js` screens, `logic.js` date
 After **any** change, raise `VERSION` in `sw.js`, and add new files to its list. The update appears
 after you close and reopen the app (sometimes twice). Test with `node --test tests.mjs`.
 Do not put personal details in the code, because the repository is public.
+
+## Living lake
+- The existing canoe artwork is layered locally. The boat drifts back and forth,
+  bobs and rows; the paddle moves and wake ripples animate. The boat rises
+  exactly with the lake as water is logged. A splash and rock play on a new
+  water log, including once the goal has been reached. Crossing 100% adds a
+  brief golden sparkle, raised paddle and Woodstock hops.
+- From 8 PM to 6 AM local time the route and paddle rest, with quiet bobbing and
+  floating Zs. The app honors the device's reduced-motion setting. No new
+  network requests, audio, permissions, or storage changes.

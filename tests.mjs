@@ -207,6 +207,9 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/All sections/);
     assert.match(view(),/Full body A/);
     assert.match(view(),/lake-boat\.png/);
+    assert.match(view(),/canoe-route/);
+    assert.match(view(),/canoe-paddle/);
+    assert.doesNotMatch(view(),/class="scene[^"]*canoe-splashing/);
     assert.match(view(),/10,000 steps/);
     assert.equal(mod.V.journal,undefined);
     assert.doesNotMatch(view(),/s-journal|data-v="journal"|Mood history|Prior sample entry/);
@@ -295,6 +298,8 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     await mod.A.water({dataset:{d:'2027-01-04',v:'16'}});
     assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1);
     assert.match(view(),/16<small> \/ 80 oz/);
+    assert.match(view(),/class="scene canoe-splashing"/);
+    assert.doesNotMatch(view(),/class="scene[^"]*canoe-celebrating/);
     await mod.A.water({dataset:{d:'2027-01-03',v:'32'}});
     assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1); // historical logging must ask first
     assert.match(el('#sheet').innerHTML,/value="2027-01-03"/);
@@ -449,7 +454,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v21');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v22');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -460,7 +465,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -510,4 +515,23 @@ test('sleep values and old/new backups remain compatible',()=>{
   assert.equal(L.checkBackup(backup),backup);
   assert.equal(L.mergeRecords([old],[updated])[0].sleepMinutes,453);
   assert.throws(()=>L.checkBackup({...backup,records:[{...updated,sleepMinutes:-1}]}),/damaged/);
+});
+
+test('canoe floats with the lake and reacts only to a new water log, with a single goal celebration',async()=>{
+  const {lakeScene,lakeHeight,canoeMotion,canoeResting}=await import('./art.js');
+  assert.equal(lakeHeight(0),312);
+  assert.equal(lakeHeight(1),250);
+  const scene=lakeScene(.5,.25,{splash:true,phase:100});
+  const heightStyle='--lake-from:'+lakeHeight(.25)+'px;--lake-to:'+lakeHeight(.5)+'px;transform:translateY('+lakeHeight(.5)+'px)';
+  assert.equal(scene.split(heightStyle).length,3);
+  assert.match(scene,/class="scene canoe-splashing"/);
+  assert.match(scene,/--route-delay:-12s/);
+  assert.deepEqual(canoeMotion({progress:1,previous:.8,ounces:80,previousOunces:64}),{splash:true,celebrate:true});
+  assert.deepEqual(canoeMotion({progress:1,previous:1,ounces:96,previousOunces:80}),{splash:true,celebrate:false});
+  assert.deepEqual(canoeMotion({progress:1,previous:1,ounces:80,previousOunces:80}),{splash:false,celebrate:false});
+  assert.deepEqual(canoeMotion({progress:1,previous:.8,ounces:80,previousOunces:64,sameDay:false}),{splash:false,celebrate:false});
+  assert.equal(canoeResting(new Date(2027,0,1,5)),true);
+  assert.equal(canoeResting(new Date(2027,0,1,6)),false);
+  assert.equal(canoeResting(new Date(2027,0,1,20)),true);
+  assert.match(lakeScene(1,.9,{splash:true,celebrate:true,night:true}),/class="scene canoe-night canoe-splashing canoe-celebrating"/);
 });

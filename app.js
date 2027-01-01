@@ -1,11 +1,11 @@
 import * as L from './logic.js';
 import * as db from './db.js';
-import { lakeScene, banner, pitch, body, glass } from './art.js';
+import { lakeScene, canoeResting, canoeMotion, banner, pitch, body, glass } from './art.js';
 import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '18';
+const APP_RELEASE = '19';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -43,7 +43,7 @@ async function checkForUpdates(manual=false){
 
 const DEFAULTS = { name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
 let S = { ...DEFAULTS }, R = [];
-const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, settingsOpen: false, sleepOpen: false };
+const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, lakeOunces: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, settingsOpen: false, sleepOpen: false };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const now = () => new Date();
@@ -58,6 +58,7 @@ function syncAtmosphere(at=now()) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',vars['--bg']);
   const reminder=document.querySelector('#weigh-reminder');
   if(reminder)reminder.hidden=!L.weighInDue(R,at);
+  document.querySelector('#s-today > .scene')?.classList.toggle('canoe-night',canoeResting(at));
   const heading=document.querySelector('#hero-greeting');
   const message=greeting(at);
   if(heading&&heading.textContent!==message)heading.textContent=message;
@@ -199,12 +200,16 @@ function dashboard(d, oz) {
 }
 V.today = () => {
   const d = today(), oz = waterToday(), progress = Math.min(1,oz/Math.max(1,S.waterGoal));
-  const previous = ui.lake ?? progress; ui.lake = progress;
+  const sameDay=ui.lakeDay===d, previous=sameDay?(ui.lake??progress):progress;
+  const motion=canoeMotion({progress,previous,ounces:oz,previousOunces:ui.lakeOunces??oz,sameDay});
+  // A fresh launch/day starts quietly; only a new entry reacts.
+  ui.lake=progress;ui.lakeDay=d;ui.lakeOunces=oz;
+  const canoe={...motion,night:canoeResting(now()),phase:Date.now()/1000};
   const parts = SECTIONS.filter(([k])=>!['settings','sleep'].includes(k)).map(([k,e,t]) => { ui.day = ui.days[k] || null; return `<section class="part" id="s-${k}" data-sec="${k}"><header class="section-title">${icon(k)}<h2>${t}</h2>${k==='travel'?'<button class="trip-add" data-a="addTrip" aria-label="Add trip">+</button>':'<button class="section-up" data-a="go" data-v="today" aria-label="Back to home">↑</button>'}</header>${V[k]()}</section>`; }).join('');
   ui.day = ui.days.sleep || null;
   const sleep = V.sleep();
   ui.day = null;
-  return `<div class="hero" id="s-today">${lakeScene(progress,previous)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>
+  return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>
 <div class="stack home-stack">
 <button id="weigh-reminder" class="weigh-reminder" data-a="go" data-v="gym" ${L.weighInDue(R,now())?'':'hidden'}><span class="weigh-reminder-dot" aria-hidden="true">!</span><span><b>Monday weigh-in</b><small>Time to log your morning weight</small></span><span aria-hidden="true">›</span></button>
 ${dashboard(d,oz)}

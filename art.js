@@ -1,9 +1,15 @@
 // Original scenery, drawn as SVG so it works offline and stays sharp.
 const pine = (x, y) => `<use href="#pine" x="${x}" y="${y}"/>`;
-export function lakeScene(progress, previous=progress) {
-  const height = n => Math.round(312 - Math.min(Math.max(n,0),1)*62);
-  const y = height(progress), from=height(previous);
-  return `<svg class="scene" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+export const lakeHeight = n => Math.round(312 - Math.min(Math.max(n,0),1)*62);
+export const canoeResting = at => at.getHours()>=20||at.getHours()<6;
+export function canoeMotion({progress,previous=progress,ounces,previousOunces=ounces,sameDay=true}){
+  const splash=sameDay&&ounces>previousOunces;
+  return {splash,celebrate:splash&&previous<1&&progress>=1};
+}
+export function lakeScene(progress, previous=progress, {splash=false,celebrate=false,night=false,phase=0}={}) {
+  const y = lakeHeight(progress), from=lakeHeight(previous);
+  const delay = n => -(Math.max(0,phase)%n).toFixed(3)+'s';
+  return `<svg class="scene${night?' canoe-night':''}${splash?' canoe-splashing':''}${celebrate?' canoe-celebrating':''}" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky-top,#121c48)"/><stop offset=".45" stop-color="var(--sky-mid,#4a3f82)"/><stop offset=".72" stop-color="var(--sky-horizon,#b8648c)"/><stop offset="1" stop-color="var(--sky-horizon,#ffc08a)"/></linearGradient>
 <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lake-top,#e99a93)"/><stop offset=".2" stop-color="var(--lake-mid,#6f79b8)"/><stop offset="1" stop-color="var(--lake-deep,#17305c)"/></linearGradient>
 <radialGradient id="halo"><stop offset="0" stop-color="var(--celestial-glow,#ffe3b0)" stop-opacity=".9"/><stop offset="1" stop-color="var(--celestial-glow,#ffe3b0)" stop-opacity="0"/></radialGradient>
@@ -25,7 +31,53 @@ export function lakeScene(progress, previous=progress) {
 <path d="M65 228q-8-8 0-16t0-16" fill="none" stroke="#f3c8cf" stroke-width="3" stroke-linecap="round" opacity=".6"/>
 <g fill="var(--shore,#10173a)">${pine(10, 266)}${pine(92, 265)}</g>
 <path d="M98 277h54m-46 0v12m22-12v12m20-12v12" stroke="var(--shore,#10173a)" stroke-width="4"/>
-<image class="lake-canoe" href="./lake-boat.png" x="180" y="234" width="92" height="66" preserveAspectRatio="xMidYMid meet"/>
+<!-- Separate the paddle and bird from the existing artwork with runtime masks.
+     The water and boat share precisely the same height and rise animation. -->
+<g class="canoe-level tide" style="--lake-from:${from}px;--lake-to:${y}px;transform:translateY(${y}px)">
+ <g class="canoe-route" style="--route-delay:${delay(44)};--row-delay:${delay(2.8)};--bob-delay:${delay(4.4)};--sleep-delay:${delay(5)};transform:translate(235px,0px)">
+  <g class="canoe-facing">
+   <g class="canoe-wake" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-linecap="round">
+    <path d="M-65 8q18-4 43 0M-76 15q21-2 44 1M-45 21q13-3 26 0" stroke-width="1.2"/>
+    <ellipse cx="0" cy="7" rx="55" ry="6" stroke-width="1.1" opacity=".5"/>
+   </g>
+   <g class="canoe-reaction">
+    <g class="canoe-bob">
+     <svg class="lake-canoe" x="-54" y="-68" width="108" height="77" viewBox="0 0 320 228" overflow="visible">
+      <defs>
+       <path id="canoe-oar-cut" d="M97 160 115 160 107 176 101 184Q103 202 86 221 73 235 51 229 31 225 36 208 41 190 64 178L87 173Z"/>
+       <clipPath id="canoe-hull-repair"><use href="#canoe-oar-cut"/></clipPath>
+       <path id="canoe-bird-cut" d="M178 75H264V140L253 149 248 160 235 162H198L195 145 178 141Z"/>
+       <clipPath id="canoe-bird-clip"><use href="#canoe-bird-cut"/></clipPath>
+       <mask id="canoe-art-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="228">
+        <rect width="320" height="228" fill="white"/><use href="#canoe-oar-cut" fill="black"/><use href="#canoe-bird-cut" fill="black"/>
+       </mask>
+      </defs>
+      <g clip-path="url(#canoe-hull-repair)" stroke="#201b19" stroke-linecap="round" stroke-linejoin="round">
+       <path d="M8 135Q37 160 96 164Q140 166 175 165L175 211Q106 213 63 208Q25 206 10 189Z" fill="#f65439" stroke-width="5"/>
+       <path d="M14 149Q50 174 103 174L174 175" fill="none" stroke-width="4"/>
+      </g>
+      <g clip-path="url(#canoe-bird-clip)" stroke="#201b19" stroke-linejoin="round">
+       <path d="M170 165Q210 165 232 162Q250 160 270 151L270 191H170Z" fill="#f65439" stroke-width="4"/>
+      </g>
+      <image href="./lake-boat.png" width="320" height="228" mask="url(#canoe-art-mask)"/>
+      <g class="canoe-woodstock" clip-path="url(#canoe-bird-clip)"><image href="./lake-boat.png" width="320" height="228"/></g>
+      <g transform="translate(110 158)"><g class="canoe-paddle"><g transform="translate(-110 -158)" stroke="#241b17" stroke-linejoin="round" stroke-linecap="round">
+       <path d="M108 155 116 160 96 183Q98 196 86 212 76 227 61 226 45 226 42 215 36 205 53 188 68 175 87 176Z" fill="#d99852" stroke-width="4"/>
+       <path d="M86 185Q70 201 62 215M80 184Q64 194 53 209M91 191Q81 206 73 217" fill="none" stroke-width="2.3"/>
+      </g></g></g>
+     </svg>
+     <g class="canoe-stroke-ripple" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.6" stroke-linecap="round"><path d="M-40 8q9-4 20 0m-26 5q15-3 26 0"/><circle cx="-35" cy="4" r="1.4" fill="var(--reflection,#d0ecfc)" stroke="none"/></g>
+    </g>
+   </g>
+   <g class="canoe-splash" fill="var(--reflection,#d0ecfc)" stroke="none"><circle cx="-30" cy="3" r="2.4"/><circle cx="-45" cy="-5" r="2"/><circle cx="-20" cy="-12" r="2.5"/><circle cx="29" cy="0" r="2.2"/><circle cx="43" cy="-7" r="1.8"/><path d="M-47 8q15-7 27 0m45 1q11-6 25 0" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.7"/></g>
+   <g class="canoe-celebration" fill="#ffdf91" stroke="#fff1bb" stroke-width=".7">
+    <path d="M-48-68l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5Z"/><path d="M47-80l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5Z"/><circle cx="13" cy="-89" r="3"/><circle cx="-18" cy="-81" r="2.2"/>
+   </g>
+  </g>
+  <!-- Not mirrored with the boat; Zs remain readable in both directions. -->
+  <g class="canoe-sleep" fill="#dce6ff" font-size="12" font-weight="600" font-family="system-ui,sans-serif"><text x="29" y="-62">z</text><text x="41" y="-72" font-size="15">Z</text><text x="54" y="-84" font-size="18">Z</text></g>
+ </g>
+</g>
 <g fill="var(--shore,#10173a)">${pine(356, 290)}${pine(382, 300)}</g>
 <path d="M318 340q4-30-4-44m14 44q0-26 8-38m4 38q2-20-4-30" fill="none" stroke="var(--shore,#10173a)" stroke-width="3" stroke-linecap="round"/>
 <g class="night-fireflies" fill="#ffe58a"><circle class="fly" cx="108" cy="240" r="2"/><circle class="fly" cx="330" cy="268" r="2"/><circle class="fly" cx="20" cy="216" r="2"/><circle class="fly" cx="300" cy="300" r="1.5"/></g>

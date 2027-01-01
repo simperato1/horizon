@@ -469,3 +469,44 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .sleep-fold[open]>summary{margin-bottom:12px}
 .sleep-quick.card{padding:8px 12px;min-height:54px}
 .sleep-quick-action{font-size:22px}
+
+/* Living canoe: separate water height, steering, direction, bob and paddle
+   transforms. Negative delays keep the loop aligned across screen renders. */
+.canoe-route{animation:canoe-cruise 44s ease-in-out infinite;animation-delay:var(--route-delay,0s)}
+@keyframes canoe-cruise{
+  0%,50%,100%{transform:translate(235px,0px)}
+  25%{transform:translate(275px,1px)}
+  75%{transform:translate(205px,-1px)}
+}
+.canoe-facing{animation:canoe-turn 44s steps(1,end) infinite;animation-delay:var(--route-delay,0s);transform-origin:0 0}
+@keyframes canoe-turn{0%,100%{transform:scaleX(1)}25%{transform:scaleX(-1)}75%{transform:scaleX(1)}}
+.canoe-bob{animation:canoe-bob 4.4s ease-in-out infinite;animation-delay:var(--bob-delay,0s);transform-origin:0 0}
+@keyframes canoe-bob{0%,100%{transform:translateY(0px) rotate(-1deg)}50%{transform:translateY(-2px) rotate(1.6deg)}}
+.canoe-paddle{animation:canoe-row 2.8s ease-in-out infinite;animation-delay:var(--row-delay,0s);transform-origin:0 0}
+@keyframes canoe-row{0%,100%{transform:rotate(-14deg)}40%{transform:rotate(18deg)}65%{transform:rotate(9deg)}}
+.canoe-wake{opacity:.46;animation:canoe-wake 2.8s ease-in-out infinite;animation-delay:var(--row-delay,0s)}
+@keyframes canoe-wake{0%,100%{opacity:.24}50%{opacity:.72}}
+.canoe-stroke-ripple{opacity:.2;animation:canoe-ripple 2.8s ease-out infinite;animation-delay:var(--row-delay,0s)}
+@keyframes canoe-ripple{0%,25%{opacity:0;transform:translate(0,0)}48%{opacity:.85}100%{opacity:0;transform:translate(-8px,2px)}}
+.canoe-splash,.canoe-celebration,.canoe-sleep{opacity:0}
+.canoe-splashing .canoe-reaction{animation:canoe-rock 1.2s ease-in-out both;transform-origin:0 0}
+@keyframes canoe-rock{0%,100%{transform:rotate(0deg)}25%{transform:translateY(-4px) rotate(-5deg)}55%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}}
+.canoe-splashing .canoe-splash{animation:canoe-splash 1.35s ease-out both}
+@keyframes canoe-splash{0%{opacity:0;transform:translateY(4px) scale(.75)}22%{opacity:.95;transform:translateY(-6px) scale(1)}100%{opacity:0;transform:translateY(8px) scale(1.35)}}
+.canoe-celebrating .canoe-celebration{animation:canoe-sparkle 2.6s ease-out both}
+@keyframes canoe-sparkle{0%{opacity:0;transform:translateY(7px) scale(.8)}25%,65%{opacity:1;transform:translateY(-4px) scale(1)}100%{opacity:0;transform:translateY(-14px) scale(1.12)}}
+.canoe-celebrating .canoe-woodstock{animation:canoe-hop .74s ease-in-out 3;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes canoe-hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-25px) rotate(7deg)}}
+.canoe-celebrating .canoe-paddle{animation:canoe-cheer 2.4s ease-in-out both}
+@keyframes canoe-cheer{0%,100%{transform:rotate(0)}30%,65%{transform:rotate(55deg)}}
+.canoe-night .canoe-route,.canoe-night .canoe-facing{animation-play-state:paused}
+.canoe-night:not(.canoe-celebrating) .canoe-paddle{animation:none;transform:rotate(-16deg)}
+.canoe-night .canoe-wake,.canoe-night .canoe-stroke-ripple{animation:none;opacity:.12}
+.canoe-night .canoe-sleep{animation:canoe-zzz 5s ease-in-out infinite;animation-delay:var(--sleep-delay,0s)}
+@keyframes canoe-zzz{0%,100%{opacity:0;transform:translate(0,4px)}30%,65%{opacity:.9}85%{opacity:.3;transform:translate(4px,-7px)}}
+@media(prefers-reduced-motion:reduce){
+ .canoe-night .canoe-sleep{opacity:.7}
+ .canoe-splashing .canoe-splash,.canoe-celebrating .canoe-celebration{opacity:.65}
+}
+.canoe-splashing:not(.canoe-celebrating) .canoe-woodstock{animation:canoe-small-hop .7s ease-in-out both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes canoe-small-hop{0%,100%{transform:translateY(0)}42%{transform:translateY(-9px) rotate(3deg)}}
