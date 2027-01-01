@@ -1,0 +1,462 @@
+// Run with: node --test tests.mjs   (uses a simulated clock and made-up data)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from './logic.js';
+import { workoutFor, phaseFor, trainedMuscles } from './plan.js';
+
+const e = (date, time, place) => ({ id: date + time, type: 'poop', date, time, place });
+const data = [e('2026-12-31', '23:59', 'A'), e('2027-01-01', '00:00', 'A'), e('2027-01-31', '23:59', 'a'), e('2027-02-01', '08:00', 'B'), e('2027-12-31', '23:59', 'B'), e('2028-01-01', '00:00', 'C')];
+
+test('month totals open only after the month ends', () => {
+  assert.equal(L.monthClosed(2027, 0, new Date(2027, 0, 31, 23, 59, 59)), false);
+  assert.equal(L.monthClosed(2027, 0, new Date(2027, 1, 1)), true);
+});
+test('wrapped is sealed until local midnight and excludes other years', () => {
+  assert.equal(L.wrapped(data, 2026, new Date(2027,0,1)), null);
+  assert.equal(L.yearUnlocked(2026, new Date(2028,0,1)),false);
+  assert.equal(L.wrapped(data, 2027, new Date(2027, 11, 31, 23, 59, 59)), null);
+  const w = L.wrapped(data, 2027, new Date(2028, 0, 1));
+  assert.equal(w.total, 4);
+  assert.equal(w.days, 365);
+  assert.deepEqual([w.months[0], w.months[1], w.months[11]], [2, 1, 1]);
+  assert.equal(w.unique, 2);
+  assert.deepEqual(w.busiestMonth.names, ['January']);
+  assert.equal(w.busiestDay.names.length, 4);
+  assert.equal(w.places.reduce((s, p) => s + p.pct, 0), 100);
+});
+test('empty year is handled', () => {
+  const w = L.wrapped([], 2027, new Date(2028, 0, 2));
+  assert.equal(w.total, 0);
+  assert.deepEqual(w.busiestMonth.names, []);
+});
+test('suggestions match typed text and ignore case', () => {
+  assert.deepEqual(L.suggest([e('2027-01-01', '01:00', 'Library'), e('2027-01-02', '01:00', 'library'), e('2027-01-03', '01:00', 'Gym')], 'lib'), ['library']);
+});
+test('quick add', () => {
+  const now = new Date(2027, 0, 12, 9, 0); // a Tuesday
+  assert.deepEqual(L.parseQuick('water 16', now), { type: 'water', oz: 16 });
+  assert.equal(L.parseQuick('spent 12 on lunch', now).amount, 1200);
+  const g = L.parseQuick('Gym Friday at 5', now);
+  assert.deepEqual([g.title, g.date, g.time, g.kind], ['Gym', '2027-01-15', '17:00', 'event']);
+  const d = L.parseQuick('Dentist tomorrow 1:30pm', now);
+  assert.deepEqual([d.title, d.date, d.time], ['Dentist', '2027-01-13', '13:30']);
+  assert.equal(L.parseQuick('Call the sunday league', now).title, 'Call the league');
+  assert.equal(L.parseQuick('Buy saturn poster', now).title, 'Buy saturn poster');
+  assert.equal(L.parseQuick('Dentist tomorrow',now).kind,'event');
+  assert.equal(L.parseQuick('task buy milk',now).kind,'task');
+  assert.equal(L.parseQuick('task buy milk',now).title,'buy milk');
+});
+test('backup validation and merge without duplicates', () => {
+  const good = { app: 'horizon', version: 1, records: data };
+  assert.equal(L.checkBackup(good), good);
+  assert.throws(() => L.checkBackup({ app: 'other' }));
+  assert.throws(() => L.checkBackup({ ...good, records: [{ id: 'x', type: 'poop' }] }));
+  assert.equal(L.mergeRecords(data, data).length, data.length);
+});
+test('gym plan phases and rest days', () => {
+  assert.deepEqual(['2027-02-28', '2027-03-01', '2027-05-17'].map(phaseFor), [0, 1, 2]);
+  assert.equal(workoutFor('2027-01-04').title, 'Full body A');
+  assert.equal(workoutFor('2027-01-07').items.length, 0);
+});
+test('muscle map uses checked exercises from the selected day or selected week',()=>{
+  const monday={type:'gym',date:'2027-01-04',done:['Chest press machine','Leg press']};
+  const earlier={type:'workout',date:'2027-01-02',muscle:'back'};
+  const later={type:'gym',date:'2027-01-06',done:['Dumbbell shoulder press']};
+  assert.deepEqual([...trainedMuscles([monday,earlier,later],'2027-01-04')],['chest','arms','legs']);
+  assert.deepEqual([...trainedMuscles([monday,earlier,later],'2027-01-04',7)],['chest','back','arms','legs']);
+  assert.deepEqual([...trainedMuscles([{...monday,done:['Leg press']}],'2027-01-04')],['legs']);
+  assert.deepEqual([...trainedMuscles([later],'2027-01-04')],[]);
+});
+test('daily steps use a 10,000 default and preserve a per-day goal',()=>{
+  assert.deepEqual(L.stepSummary(null),{count:null,goal:10000,progress:0,remaining:10000});
+  assert.deepEqual(L.stepSummary({count:6000,goal:8000},10000),{count:6000,goal:8000,progress:.75,remaining:2000});
+  assert.deepEqual(L.stepSummary({count:12000,goal:10000}),{count:12000,goal:10000,progress:1,remaining:0});
+  assert.equal(L.stepSummary({count:0}).count,0);
+  assert.equal(L.validStepCount(-1),false);
+  assert.equal(L.validStepCount(1000.5),false);
+  assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,settings:{stepGoal:10000},records:[{id:'steps-2027-01-04',type:'steps',date:'2027-01-04',count:5100,goal:10000}]}));
+});
+test('weight tracking shows latest actual weigh-in and meaningful goal progress',()=>{
+  const one={date:'2027-01-04',lb:180},two={date:'2027-01-06',lb:178};
+  assert.equal(L.weightSummary([],180,160).latest,null);
+  const s=L.weightSummary([two,one],180,160);
+  assert.equal(s.latest.lb,178);assert.equal(s.change,-2);
+  assert.equal(s.remaining,18);assert.equal(s.progress,.1);
+  assert.equal(L.weightSummary([{date:'2027-01-04',lb:159}],180,160).progress,1);
+});
+
+const calendar=(lines)=>['BEGIN:VCALENDAR','VERSION:2.0',...lines,'END:VCALENDAR'].join('\r\n');
+const event=(lines)=>['BEGIN:VEVENT',...lines,'END:VEVENT'];
+
+test('calendar named zones convert to the device local time and recur across DST',()=>{
+  const file=calendar(event(['UID:check-zone','SUMMARY:Training','DTSTART;TZID=America/New_York:20270307T100000','DTEND;TZID=America/New_York:20270307T110000','RRULE:FREQ=WEEKLY;COUNT=3']));
+  const rows=L.parseICS(file,'2027-03-01','2027-03-31');
+  assert.equal(rows.length,3);
+  const instants=['2027-03-07T15:00:00Z','2027-03-14T14:00:00Z','2027-03-21T14:00:00Z'];
+  assert.deepEqual(rows.map(r=>[r.date,r.time]),instants.map(t=>[L.dateKey(new Date(t)),L.timeKey(new Date(t))]));
+  assert.deepEqual(rows.map(r=>r.id),['ics-check-zone-2027-03-07','ics-check-zone-2027-03-14','ics-check-zone-2027-03-21']);
+});
+test('calendar preserves all-day boundaries and replaces an exception by original date',()=>{
+  const file=calendar([
+    ...event(['UID:trip','SUMMARY:Weekend','DTSTART;VALUE=DATE:20270610','DTEND;VALUE=DATE:20270613']),
+    ...event(['UID:meeting','SUMMARY:Meeting','DTSTART:20270601T100000','RRULE:FREQ=WEEKLY;COUNT=3','EXDATE:20270608T100000']),
+    ...event(['UID:meeting','RECURRENCE-ID:20270615T100000','DTSTART:20270616T120000','SUMMARY:Moved meeting'])
+  ]);
+  const rows=L.parseICS(file,'2027-06-01','2027-06-30');
+  assert.equal(rows.length,3);
+  const trip=rows.find(r=>r.id==='ics-trip-2027-06-10');
+  assert.equal(trip.end,'2027-06-12');assert.equal(trip.time,'');
+  assert.equal(rows.find(r=>r.id==='ics-meeting-2027-06-15').date,'2027-06-16');
+  assert.ok(!rows.some(r=>r.id==='ics-meeting-2027-06-08'));
+  assert.equal(L.mergeRecords(rows,rows).length,3);
+});
+test('cancelled instances are excluded from a replacement snapshot',()=>{
+  const file=calendar([
+    ...event(['UID:team-series','SUMMARY:U11 Premier practice','DTSTART:20270105T180000','RRULE:FREQ=WEEKLY;COUNT=3']),
+    ...event(['UID:team-series','RECURRENCE-ID:20270112T180000','STATUS:CANCELLED'])
+  ]);
+  const rows=L.parseICS(file,'2027-01-01','2027-01-31');
+  assert.deepEqual(rows.map(r=>r.date),['2027-01-05','2027-01-19']);
+});
+test('calendar rejects invalid dates rather than importing rolled dates',()=>{
+  assert.throws(()=>L.parseICS(calendar(event(['UID:bad','DTSTART:20270230'])), '2027-01-01','2027-12-31'));
+  assert.throws(()=>L.parseICS('BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20270101\nEND:VCALENDAR','2027-01-01','2027-12-31'));
+});
+test('calendar recognizes team labels in titles, Apple calendar names and file names',()=>{
+  const file=calendar(['X-WR-CALNAME:U11 Premier',
+    ...event(['UID:practice','SUMMARY:Training','DTSTART:20270108T170000','LOCATION:Field 1']),
+    ...event(['UID:game','SUMMARY:U13 PREMIER vs. Opponent','DTSTART:20270109T090000']),
+    ...event(['UID:both','SUMMARY:U11 Premier + U13 Premier training','DTSTART:20270110T080000']),
+    ...event(['UID:unknown','SUMMARY:Team meet-up','DTSTART:20270111T090000'])]);
+  const rows=L.parseICS(file,'2027-01-01','2027-12-31');
+  assert.deepEqual(rows.map(r=>r.coaching),[{team:'U11 Premier',kind:'Practice'},{team:'U13 Premier',kind:'Match'},{team:'U11 Premier / U13 Premier',kind:'Practice'},{team:'U11 Premier',kind:'Session'}]);
+  assert.equal(rows[0].location,'Field 1');
+  const named=L.parseICS(calendar(event(['UID:x','SUMMARY:Game','DTSTART:20270108T100000'])),'2027-01-01','2027-12-31','U13 Premier.ics');
+  assert.deepEqual(named[0].coaching,{team:'U13 Premier',kind:'Match'});
+  assert.equal(L.detectCoaching({title:'U12 Premier training'}),null);
+  assert.equal(L.detectCoaching({title:'Adult soccer match'}),null);
+  assert.deepEqual(L.detectCoaching({title:'Premier U13 Boys vs Example Club'}),{team:'U13 Premier',kind:'Match'});
+  assert.deepEqual(L.detectCoaching({title:'Premier U11 Boys at Example Club'}),{team:'U11 Premier',kind:'Match'});
+  assert.deepEqual(L.detectCoaching({title:'Premier U13 Boys - Cup Semi Final'}),{team:'U13 Premier',kind:'Match'});
+  assert.deepEqual(L.detectCoaching({title:'Premier U11 Boys training at Example Field'}),{team:'U11 Premier',kind:'Practice'});
+});
+test('coaching notes link to a single event, follow a rescheduled UID and archive on removal',()=>{
+  const make=date=>L.parseICS(calendar(event(['UID:game','SUMMARY:U11 Premier Match','DTSTART:'+date+'T170000'])),'2027-01-01','2027-12-31').map(r=>({...r,type:'item',kind:'event',source:'apple-calendar'}));
+  const [one]=make('20270110');
+  const first=L.coachingEntries([one]).scheduled[0];
+  assert.equal(first.sourceEventId,one.id);
+  const note={...first,notes:'Remember pinnies',drills:[{t:'Warmup',done:true}]};
+  const [moved]=make('20270111');
+  const result=L.coachingEntries([note,moved]);
+  assert.equal(result.scheduled.length,1);
+  assert.equal(result.scheduled[0].date,'2027-01-11');
+  assert.equal(result.scheduled[0].notes,'Remember pinnies');
+  assert.equal(result.scheduled[0].drills[0].done,true);
+  assert.equal(result.archived.length,0);
+  assert.equal(L.coachingEntries([note]).scheduled.length,0);
+  assert.equal(L.coachingEntries([note]).archived[0].notes,'Remember pinnies');
+});
+test('backup rejects broken location and hydration settings',()=>{
+  assert.throws(()=>L.checkBackup({app:'horizon',version:1,records:[],settings:{places:'Home'}}));
+  assert.throws(()=>L.checkBackup({app:'horizon',version:1,records:[],settings:{waterGoal:0}}));
+  assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,records:data,settings:{places:['Home'],cup:12,waterGoal:80}}));
+});
+
+// Render and exercise the real screen/action functions with a lightweight DOM
+// and storage fixture. This tests logic and generated markup, not browser layout.
+test('dashboard, quick logging, historical water and wrapped routes smoke test',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const elements=new Map();
+  const el=(key)=>{
+    if(!elements.has(key))elements.set(key,{innerHTML:'',hidden:true,value:'',focus(){},setAttribute(){},scrollIntoView(){},getBoundingClientRect(){return {top:1000}},classList:{contains(){return false},toggle(){}},parentElement:{scrollTo(){}}});
+    return elements.get(key);
+  };
+  const changes=new Map();
+  function set(key,value){changes.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});}
+  const dbRecords=new Map([
+    {id:'legacy-water',type:'water',date:'2026-12-31',time:'12:00',oz:8},
+    {id:'ics-stale-2027-01-05',type:'item',kind:'event',date:'2027-01-05',title:'Old event'},
+    {id:'manual-task',type:'item',kind:'task',date:'2027-01-04',title:'Manual plan'},
+    {id:'ics-bday-2027-01-04',type:'item',kind:'task',date:'2027-01-04',time:'',title:'Sample Birthday'},
+    {id:'ics-coach-2027-01-04',type:'item',kind:'event',date:'2027-01-04',title:'Premier U13 Boys Match'},
+    {id:'old-coaching-notes',type:'coach',sourceEventId:'ics-coach-2027-01-04',kind:'Match',title:'Previous match',date:'2027-01-04',time:'18:00',drills:[],notes:'Preserved old note'},
+    {id:'day-2027-01-04',type:'day',date:'2027-01-04',mood:'Okay',sleep:72,journal:'Prior sample entry'},
+    {id:'manual-coach',type:'coach',date:'2027-01-08',time:'09:00',title:'Manual session',kind:'Practice',drills:[]}
+  ].map(r=>[r.id,r]));
+  const settings={setup:true,waterGoal:80,cup:12,places:['Home','Sample place']};
+  const stub={
+    open:async()=>({records:[...dbRecords.values()],settings}),
+    put:async r=>dbRecords.set(r.id,structuredClone(r)),
+    remove:async id=>dbRecords.delete(id),
+    saveSettings:async()=>{},
+    replaceAll:async (rows,s)=>{dbRecords.clear();for(const r of rows)dbRecords.set(r.id,structuredClone(r));if(s)Object.assign(settings,s);},
+  };
+  const cssProps=new Map();
+  set('document',{documentElement:{style:{setProperty:(k,v)=>cssProps.set(k,v)}},querySelector:el,querySelectorAll:()=>[],addEventListener(){},activeElement:null});set('navigator',{});set('addEventListener',()=>{});set('scrollTo',()=>{});
+  set('setInterval',()=>0);set('setTimeout',()=>0);set('clearTimeout',()=>{});set('confirm',()=>false);set('__horizonFixtureDB',stub);set('__horizonFixtureNow',new Date(2027,0,4,9,30));
+  try{
+    let source=await readFile(new URL('./app.js',import.meta.url),'utf8');
+    source=source.replace("import * as db from './db.js';","const db=globalThis.__horizonFixtureDB;");
+    source=source.replace(/from '(\.\/[^']+)'/g,(_,x)=>"from '"+new URL(x,import.meta.url).href+"'");
+    source=source.replace('const now = () => new Date();','const now = () => globalThis.__horizonFixtureNow;');
+    source+='\nexport {V,A,ui,R,S,render,SUBMIT,syncAtmosphere};';
+    const mod=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+    const view=()=>el('#view').innerHTML;
+    assert.equal((view().match(/class="part"/g)||[]).length,8);
+    assert.match(view(),/Today.s plan/);
+    assert.match(view(),/All sections/);
+    assert.match(view(),/Full body A/);
+    assert.match(view(),/lake-boat\.png/);
+    assert.match(view(),/10,000 steps/);
+    assert.equal(mod.V.journal,undefined);
+    assert.doesNotMatch(view(),/s-journal|data-v="journal"|Mood history|Prior sample entry/);
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').journal,'Prior sample entry');
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').sleep,72);
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').mood,'Okay');
+    mod.A.addTrip();
+    await mod.SUBMIT.record({name:'Weekend away',start:'2027-01-16',end:'2027-01-18'});
+    assert.match(mod.V.travel(),/Weekend away/);
+    assert.match(mod.V.travel(),/12 days/);
+    assert.match(mod.V.travel(),/trip-summary/);
+    assert.match(view(),/aria-label="Add trip"/);
+    assert.match(view(),/Next trip/);
+    mod.ui.day='2027-01-16';
+    assert.match(mod.V.plan(),/Weekend away/);
+    mod.ui.day=null;
+
+    await Promise.all([mod.A.gym({dataset:{d:'2027-01-04',v:'Chest press machine'}}),mod.A.gym({dataset:{d:'2027-01-04',v:'Leg press'}})]);
+    assert.deepEqual(mod.R.find(r=>r.id==='gym-2027-01-04').done,['Chest press machine','Leg press']);
+    assert.match(view(),/trained on the selected day: chest, arms, legs/);
+    await mod.A.gym({dataset:{d:'2027-01-04',v:'Chest press machine'}});
+    assert.match(view(),/trained on the selected day: legs/);
+    mod.ui.days.gym='2027-01-06';mod.render();
+    assert.match(view(),/trained on the selected day: none/);
+    await mod.A.gym({dataset:{d:'2027-01-06',v:'Dumbbell shoulder press'}});
+    assert.match(view(),/trained on the selected day: shoulders, arms/);
+    mod.A.musclePeriod({dataset:{v:'7'}});
+    assert.match(view(),/trained on the seven days ending on the selected date: shoulders, arms, legs/);
+    mod.ui.days.gym='2027-01-04';mod.A.musclePeriod({dataset:{v:'1'}});
+    await mod.SUBMIT.steps({count:'6000'},{dataset:{d:'2027-01-04'}});
+    assert.match(view(),/4,000 steps remaining/);
+    assert.match(view(),/6,000/);
+    await mod.SUBMIT.steps({count:'9000'},{dataset:{d:'2027-01-04'}});
+    assert.equal(mod.R.filter(r=>r.type==='steps').length,1);
+    assert.equal(mod.R.find(r=>r.type==='steps').count,9000);
+    await mod.SUBMIT.stepGoal({goal:'8000',apply:'day'},{dataset:{d:'2027-01-04'}});
+    assert.match(view(),/Goal reached/);
+    assert.equal(mod.S.stepGoal,10000);
+    await mod.SUBMIT.weightGoals({startLb:'180',goalLb:'160',startDate:'2027-01-04'});
+    await mod.SUBMIT.weight({lb:'179.5'});
+    assert.match(view(),/179\.5/);
+    assert.match(view(),/Today’s weigh-in saved/);
+    await mod.SUBMIT.weight({lb:'179'});
+    assert.equal(mod.R.filter(r=>r.type==='weight').length,1);
+    assert.equal(mod.R.find(r=>r.type==='weight').lb,179);
+    const skyBefore=cssProps.get('--sky-top'),markupBefore=view();
+    mod.syncAtmosphere(new Date(2027,0,4,22,0));
+    assert.notEqual(cssProps.get('--sky-top'),skyBefore);assert.equal(view(),markupBefore);
+    mod.syncAtmosphere();
+    assert.match(view(),/Opens January 1, 2028/);
+    assert.ok(!/habit tracker/i.test(view()));
+    await mod.A.water({dataset:{d:'2027-01-04',v:'16'}});
+    assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1);
+    assert.match(view(),/16<small> \/ 80 oz/);
+    await mod.A.water({dataset:{d:'2027-01-03',v:'32'}});
+    assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1); // historical logging must ask first
+    assert.match(el('#sheet').innerHTML,/value="2027-01-03"/);
+    await mod.SUBMIT.record({date:'2027-01-03',time:'12:00',oz:'32'});
+    assert.equal(mod.R.find(r=>r.date==='2027-01-03').oz,32);
+    mod.A.toggleNotSolid();
+    assert.equal(mod.ui.logNotSolid,true);
+    assert.equal((view().match(/data-a="toggleNotSolid"[^>]*aria-pressed="true"/g)||[]).length,2);
+    await mod.A.poop({dataset:{v:'Home'}});
+    assert.equal(mod.R.find(r=>r.type==='poop').time,'09:30');
+    assert.equal(mod.R.find(r=>r.type==='poop').notSolid,true);
+    assert.equal(mod.ui.logNotSolid,false);
+    await mod.SUBMIT.poop({place:'Sample location'});
+    assert.equal(mod.R.find(r=>r.type==='poop'&&r.place==='Sample location').notSolid,false);
+    mod.A.addPoop();
+    assert.match(el('#sheet').innerHTML,/name="notSolid"/);
+    await mod.SUBMIT.record({place:'Earlier location',date:'2027-01-02',time:'12:00',notSolid:'yes'});
+    assert.equal(mod.R.find(r=>r.place==='Earlier location').notSolid,true);
+    const historical=mod.R.find(r=>r.place==='Earlier location');
+    mod.A.editPoop({dataset:{id:historical.id}});
+    assert.match(el('#sheet').innerHTML,/name="notSolid" value="yes" checked/);
+    await mod.SUBMIT.record({place:'Earlier location',date:'2027-01-02',time:'12:00'});
+    assert.equal(mod.R.find(r=>r.id===historical.id).notSolid,false);
+    assert.equal((mod.V.logs().match(/class="row log-history-row not-solid-entry"/g)||[]).length,1);
+    assert.match(mod.V.logs(),/not-solid-entry[^>]*>[\s\S]*?Home<\/span><\/span>/);
+    assert.doesNotMatch(mod.V.logs(),/log-not-solid-label/);
+    assert.match(mod.V.logs(),/>NS<\/button>/);
+    assert.doesNotMatch(mod.V.logs(),/Sample location<\/span><small class="log-not-solid-label">/);
+    assert.doesNotMatch(mod.V.logs(),/Earlier location<\/span><small class="log-not-solid-label">/);
+    assert.match(view(),/January’s total unseals/);
+    mod.ui.year=2026;mod.render();
+    assert.doesNotMatch(view(),/2026 Wrapped/);
+    assert.match(view(),/2027 Wrapped/);
+    mod.A.wrapped({dataset:{y:'2026'}});
+    assert.equal(mod.ui.view,'today');
+    assert.equal(mod.R.filter(L.isImportedCalendar).length,0);
+    assert.equal(mod.R.some(r=>r.title==='Old event'),false);
+    assert.equal(mod.R.some(r=>r.title==='Premier U13 Boys Match'),false);
+    assert.equal(mod.R.some(r=>r.id==='legacy-water'),true);
+    assert.equal(mod.R.some(r=>r.id==='manual-task'),true);
+    assert.equal(mod.R.some(r=>r.id==='manual-coach'),true);
+    assert.equal(mod.R.some(r=>r.id==='old-coaching-notes'),true);
+    assert.ok(mod.R.some(r=>r.category==='holiday'&&r.kind==='event'));
+    const bday=mod.R.find(r=>r.title==='Sample Birthday');
+    assert.equal(bday.kind,'event');
+    assert.equal(bday.repeatYearly,true);
+    assert.ok(L.eventOccursOn(bday,'2028-01-04'));
+    assert.match(view(),/Sample Birthday/);
+    assert.doesNotMatch(view(),/data-a="done" data-id="birthday:/);
+    assert.doesNotMatch(view(),/Upload.*Calendar/);
+    assert.equal(mod.V.plan().includes('Manual plan'),false);
+    assert.match(mod.V.plan(),/Sample Birthday/);
+    assert.doesNotMatch(mod.V.plan(),/data-a="done"/);
+    assert.match(view(),/Checklist/);
+    assert.match(view(),/data-a="done" data-id="manual-task"/);
+    mod.A.addEvent();
+    assert.match(el('#sheet').innerHTML,/Calendar event/);
+    await mod.SUBMIT.record({title:'All day sample event',date:'2027-01-04',end:'',time:'',repeat:'no'});
+    const eventRec=mod.R.find(r=>r.title==='All day sample event');
+    assert.equal(eventRec.kind,'event');
+    await mod.A.done({dataset:{id:eventRec.id}});
+    assert.equal(mod.R.find(r=>r.id===eventRec.id).done,false);
+    assert.doesNotMatch(mod.V.plan(),/data-a="addTrip"/);
+    mod.A.addCoach();
+    assert.doesNotMatch(el('#sheet').innerHTML,/U11 Premier \/ U13 Premier/);
+    assert.match(el('#sheet').innerHTML,/Drill 1 type/);
+    assert.match(el('#sheet').innerHTML,/Scrimmage notes/);
+    await mod.SUBMIT.record({team:'U11 Premier',kind:'Practice',title:'Manual training',date:'2027-01-04',time:'18:00',location:'Example Field',plan:'Warmup',attendance:'',notes:'Bring balls'});
+    assert.match(mod.V.plan(),/Manual training/);
+    assert.match(mod.V.coaching(),/Manual training/);
+    assert.match(mod.V.coaching(),/Preserved old note/);
+    mod.A.addCoach();
+    await mod.SUBMIT.record({team:'U13 Premier',kind:'Game',opponent:'Example FC',score:'2–1',date:'2027-01-04',notes:'Good game'});
+    assert.match(mod.V.coaching(),/Example FC/);
+    assert.match(mod.V.coaching(),/Score: 2–1/);
+    mod.A.addCoach();
+    await mod.SUBMIT.record({team:'U11 Premier',kind:'Practice',date:'2027-01-04',drill1:'Passing',drill1Notes:'Two touch',drill2:'Finishing',scrimmageNotes:'Small sided'});
+    assert.match(mod.V.coaching(),/Two touch/);
+    assert.match(mod.V.coaching(),/Small sided/);
+    assert.doesNotMatch(mod.V.plan(),/Previous match/);
+    // A private birthday setup must merge without wiping existing data, including
+    // when a previous import already migrated the same birthday.
+    mod.ui.sheet={type:'import',data:{app:'horizon',version:1,purpose:'birthday-setup',records:[{...bday,updated:0},{id:'birthday:02-02|example birthday',type:'item',kind:'event',title:'Example Birthday',date:'2027-02-02',time:'',repeatYearly:true,category:'birthday'}]}};
+    await mod.A.merge();
+    assert.equal(mod.R.filter(r=>r.id===bday.id).length,1);
+    assert.ok(mod.R.some(r=>r.title==='Example Birthday'));
+    assert.ok(mod.R.some(r=>r.id==='manual-task'));
+    globalThis.__horizonFixtureNow=new Date(2027,1,1,0,0);
+    mod.ui.year=2027;mod.ui.month=0;mod.render();
+    assert.match(mod.V.logs(),/January total: 3/);
+    assert.equal((mod.V.logs().match(/class="row log-history-row not-solid-entry"/g)||[]).length,1);
+    assert.doesNotMatch(mod.V.logs(),/entries marked not solid|<strong>1<\/strong>|[Nn]ot solid total/);
+    mod.A.wrapped({dataset:{y:'2027'}});
+    assert.match(view(),/January 1, 2028/);
+    assert.ok(!view().includes('recap-slide'));
+    globalThis.__horizonFixtureNow=new Date(2028,0,1,0,0);
+    mod.A.wrapped({dataset:{y:'2027'}});
+    assert.match(view(),/<strong>3<\/strong>/);
+    mod.A.wrapStep({dataset:{v:'1'}});
+    assert.match(view(),/Month by month/);
+    mod.A.wrapStep({dataset:{v:'9'}});
+    assert.match(view(),/Not solid<\/small><strong>1<\/strong>/);
+    assert.match(view(),/11\/11/);
+    mod.A.wrapStep({dataset:{v:'-10'}});
+    assert.match(view(),/1\/11/);
+    mod.A.sections();
+    assert.doesNotMatch(el('#sheet').innerHTML,/Journal/);
+    assert.match(el('#sheet').innerHTML,/All sections/);
+    mod.A.sectionGo({dataset:{v:'today'}});
+    assert.equal((view().match(/class="part"/g)||[]).length,8);
+  } finally{
+    for(const [key,desc] of changes)if(desc)Object.defineProperty(globalThis,key,desc);else delete globalThis[key];
+  }
+});
+
+test('local atmosphere palette shifts across the day and returns smoothly at midnight',async()=>{
+  const {atmosphere,atmosphereVariables}=await import('./theme.js');
+  const at=(h,m=0)=>new Date(2027,0,4,h,m);
+  const dawn=atmosphere(at(6,30)),day=atmosphere(at(12)),sunset=atmosphere(at(18,30)),night=atmosphere(at(0));
+  assert.equal(new Set([dawn.palette['--bg'],day.palette['--bg'],sunset.palette['--bg'],night.palette['--bg']]).size,4);
+  assert.equal(dawn.phase,'dawn');assert.equal(day.phase,'daylight');assert.equal(sunset.phase,'sunset');assert.equal(night.phase,'night');
+  for(const t of [dawn,day,sunset,night])for(const c of Object.values(t.palette))assert.match(c,/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i);
+  const end=atmosphere(at(23,59)).palette;
+  for(const [k,c] of Object.entries(night.palette)) {
+    const chan=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+    assert.ok(chan(c).every((v,i)=>Math.abs(v-chan(end[k])[i])<=2));
+  }
+  assert.match(atmosphereVariables(at(12))['--sun-x'],/px$/);
+});
+test('sun and moon follow opposite arcs using local clock, with stars fading in at night',async()=>{
+  const {atmosphere}=await import('./theme.js');
+  const at=h=>atmosphere(new Date(2027,0,4,h,0));
+  assert.ok(at(7).sun.x<at(12).sun.x&&at(12).sun.x<at(17).sun.x);
+  assert.ok(at(12).sun.y<at(7).sun.y&&at(12).sun.y<at(17).sun.y);
+  assert.equal(at(12).sun.opacity,1);assert.equal(at(12).moon.opacity,0);
+  assert.equal(at(0).sun.opacity,0);assert.equal(at(0).moon.opacity,1);
+  assert.ok(at(23).moon.x<at(0).moon.x&&at(0).moon.x<at(5).moon.x);
+  assert.equal(at(12).stars,0);assert.equal(at(0).stars,1);
+});
+
+test('offline update activates only after all new files cache successfully and preserves data storage',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {runInNewContext}=await import('node:vm');
+  const source=await readFile(new URL('./sw.js',import.meta.url),'utf8');
+  const events={}, calls=[];
+  let failure=false;
+  const cache={addAll:async files=>{
+    calls.push('cache');
+    assert.ok(files.some(f=>f.url==='./lake-boat.png'));
+    assert.ok(files.some(f=>f.url==='./app.js'));
+    assert.ok(files.every(f=>f.options.cache==='reload'));
+    if(failure)throw new Error('Incomplete download');
+  }};
+  const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
+  const caches={open:async key=>{assert.equal(key,'horizon-v19');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','another-app'],delete:async key=>calls.push('delete:'+key)};
+  class Request {constructor(url,options){this.url=url;this.options=options;}}
+  runInNewContext(source,{self,caches,Request});
+  const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
+  failure=true;
+  await assert.rejects(dispatch('install'),/Incomplete download/);
+  assert.deepEqual(calls,['cache']);
+  failure=false; calls.length=0;
+  await dispatch('install');
+  assert.deepEqual(calls,['cache','skipWaiting']);
+  await dispatch('activate');
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','claim']);
+});
+
+test('trip countdown compares local calendar dates, including leap days and DST',()=>{
+  assert.deepEqual(L.tripCountdown({start:'2027-01-16',end:'2027-01-18'},'2027-01-04'),{days:12,status:'upcoming',label:'12 days'});
+  assert.equal(L.tripCountdown({start:'2027-03-15'},'2027-03-13').days,2);
+  assert.equal(L.tripCountdown({start:'2027-11-08'},'2027-11-06').days,2);
+  assert.equal(L.tripCountdown({start:'2028-03-01'},'2028-02-28').days,2);
+  assert.equal(L.tripCountdown({start:'2027-01-16',end:'2027-01-18'},'2027-01-16').label,'Today');
+  assert.equal(L.tripCountdown({start:'2027-01-16',end:'2027-01-18'},'2027-01-18').label,'On trip');
+  assert.equal(L.tripCountdown({start:'2027-01-16',end:'2027-01-18'},'2027-01-19').label,'Completed');
+  assert.equal(L.tripCountdown({start:'2027-01-16'},'2027-01-15').label,'1 day');
+});
+
+test('Not solid counts only flagged entries in the unlocked annual recap, including legacy backups',()=>{
+  const rows=[{...e('2027-01-01','08:00','A'),notSolid:true},{...e('2027-02-01','09:00','B'),notSolid:false},e('2027-12-31','12:00','C'),{...e('2028-01-01','08:00','A'),notSolid:true}];
+  assert.equal(L.wrapped(rows,2027,new Date(2027,11,31,23,59,59)),null);
+  const stats=L.wrapped(rows,2027,new Date(2028,0,1));
+  assert.equal(stats.total,3);assert.equal(stats.notSolid,1);assert.deepEqual(stats.months.slice(0,2),[1,1]);
+  assert.equal(L.wrapped(rows,2028,new Date(2029,0,1)).notSolid,1);
+  const backup={app:'horizon',version:1,records:rows};
+  assert.equal(L.checkBackup(backup),backup);
+  assert.throws(()=>L.checkBackup({...backup,records:[{...rows[0],notSolid:'yes'}]}),/damaged/);
+});
+
+test('Monday morning weigh-in reminder clears after a valid entry and returns next Monday',()=>{
+ const monday=new Date(2027,0,4,8);
+ const weight={type:'weight',date:'2027-01-04',lb:190};
+ assert.equal(L.weighInDue([],monday),true);
+ assert.equal(L.weighInDue([weight],monday),false);
+ assert.equal(L.weighInDue([],new Date(2027,0,4,12)),false);
+ assert.equal(L.weighInDue([],new Date(2027,0,5,8)),false);
+ assert.equal(L.weighInDue([weight],new Date(2027,0,11,8)),true);
+});
