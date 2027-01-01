@@ -1,6 +1,6 @@
 // Caches the whole app for offline use. Raise VERSION whenever you change any file.
 // User data is in IndexedDB and is never touched by an update.
-const VERSION = 'horizon-v23';
+const VERSION = 'horizon-v24';
 const FILES = ['./', './index.html', './styles.css', './app.js', './logic.js', './db.js', './art.js', './plan.js', './theme.js', './holidays.js', './lake-boat.png', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './outfit-latin-300-normal.woff2', './outfit-latin-400-normal.woff2', './outfit-latin-600-normal.woff2'];
 // Activate only when every file of the new release is safely cached. Existing
 // open Home Screen/Safari windows no longer leave the new release waiting.

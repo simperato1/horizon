@@ -1,12 +1,12 @@
 # Horizon
 
-Version 20 - Swipeable glass sections and calorie intake log (offline cache horizon-v23).
+Version 21 - Optional daily calorie target and intake progress (offline cache horizon-v24).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_20.zip` in the Files app (tap it).
+1. Unzip `Horizon_21.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 20; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 21; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js and lake-boat.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -193,6 +193,11 @@ Do not put personal details in the code, because the repository is public.
 - Calories: choose a meal or Add food, enter the food name, calories, date and
   time. The selected day displays its total and meal subtotals. Tap a food
   entry to edit or delete it. Browse prior dates and see today's total in the
-  Home hub. No calorie target, nutritional estimate, or external tracking.
+  Home hub. Tap Set daily target to enter your own flexible calorie reference.
+  The current daily total, target and difference stay visible on today's page.
+  Edit or remove the reference at any time. It does not block any meal,
+  reduce later days' targets, or recalculate automatically from weight.
+  Past days show recorded intake only. No external tracking or estimates.
+  The optional target is saved in local settings and included in backups.
 - Calories are ordinary local records and included in JSON backups. Existing
   records, database identity, and data format version are retained.

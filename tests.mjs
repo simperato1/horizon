@@ -420,6 +420,32 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     mod.A.shiftSection({dataset:{v:'1'}});assert.equal(mod.ui.view,'water');
     mod.A.shiftSection({dataset:{v:'1'}});assert.equal(mod.ui.view,'logs');
     go('settings');mod.A.shiftSection({dataset:{v:'1'}});assert.equal(mod.ui.view,'settings');
+    // Daily target stays private, can be edited/removed, and never limits entries.
+    go('calories');mod.ui.days.calories=null;mod.render();
+    assert.match(view(),/Set daily target/);
+    mod.A.editCalorieGoal();
+    assert.match(el('#sheet').innerHTML,/Target \(kcal per day\)/);
+    await mod.SUBMIT.calorieGoal({goal:'not a number'});
+    assert.equal(mod.S.calorieGoal,null);
+    await mod.SUBMIT.calorieGoal({goal:'2400'});
+    assert.equal(mod.S.calorieGoal,2400);
+    assert.match(view(),/2,100 kcal remaining to target/);
+    assert.match(view(),/aria-valuemax="2400"/);
+    go('today');assert.match(view(),/300 \/ 2,400 kcal today/);
+    go('calories');mod.A.addCalorie({dataset:{meal:'Dinner'}});
+    await mod.SUBMIT.record({name:'Sample meal',meal:'Dinner',calories:'2200',date:'2027-01-04',time:'18:00'});
+    assert.match(view(),/100 kcal above target/);
+    assert.equal(mod.R.filter(r=>r.type==='calorie').length,3);
+    mod.ui.days.calories='2027-01-03';mod.render();
+    assert.doesNotMatch(view(),/class="calorie-target"/);
+    assert.match(view(),/<strong>200<\/strong>/);
+    mod.ui.days.calories=null;mod.render();
+    mod.A.editCalorieGoal();
+    await mod.SUBMIT.calorieGoal({goal:'2600'});
+    assert.match(view(),/100 kcal remaining to target/);
+    assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,records:mod.R,settings:mod.S}));
+    mod.A.editCalorieGoal();await mod.A.clearCalorieGoal();
+    assert.equal(mod.S.calorieGoal,null);assert.match(view(),/Set daily target/);
     // Exercise the actual pointer event handlers, not only the direction helper.
     go('today');
     const target={closest:sel=>sel==='#section-content'?{}:null};
@@ -511,7 +537,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v23');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v24');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -522,7 +548,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -611,4 +637,13 @@ test('calorie records validate and daily totals are independent',()=>{
   for(const patch of [{calories:-1},{calories:2.5},{calories:NaN},{name:' '},{meal:'Nonsense'},{date:'2027-02-30'},{time:'99:00'}])assert.equal(L.validCalorieRecord({...r,...patch}),false);
   assert.equal(L.calorieTotal([r,{...r,date:'2027-01-03'}, {...r,type:'water'}],r.date),500);
   assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,records:[r]}));
+});
+
+test('calorie reference is optional, validated and never changes logged intake',()=>{
+  assert.equal(L.calorieProgress(1000,null),null);
+  assert.deepEqual(L.calorieProgress(1500,2400),{goal:2400,total:1500,remaining:900,above:0,progress:0.625});
+  assert.deepEqual(L.calorieProgress(2700,2400),{goal:2400,total:2700,remaining:0,above:300,progress:1});
+  for(const invalid of [0,-1,NaN,2.5,'2400'])assert.equal(L.validCalorieGoal(invalid),false);
+  for(const settings of [{},{calorieGoal:null},{calorieGoal:2400}])assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,records:[],settings}));
+  assert.throws(()=>L.checkBackup({app:'horizon',version:1,records:[],settings:{calorieGoal:-1}}),/calorie target/);
 });

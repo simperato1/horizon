@@ -332,6 +332,7 @@ export function checkBackup(data) {
   if(settings?.waterGoal!==undefined&&(!num(settings.waterGoal)||settings.waterGoal<=0)) throw new Error('Backup water goal is damaged.');
   if(settings?.cup!==undefined&&(!num(settings.cup)||settings.cup<=0)) throw new Error('Backup cup size is damaged.');
   if(settings?.stepGoal!==undefined&&!validStepGoal(settings.stepGoal))throw new Error('Backup step goal is damaged.');
+  if(settings?.calorieGoal!=null&&!validCalorieGoal(settings.calorieGoal))throw new Error('Backup calorie target is damaged.');
   for (const r of data.records) {
     if (!r || !str(r.id) || !TYPES.includes(r.type) || !OK[r.type](r)) throw new Error('This backup is damaged, so nothing was changed.');
   }
@@ -371,4 +372,13 @@ export function validCalorieRecord(r){
 }
 export function calorieTotal(records,date){
   return records.filter(r=>r.type==='calorie'&&r.date===date&&validCalorieRecord(r)).reduce((n,r)=>n+r.calories,0);
+}
+
+
+// Optional, locally chosen reference for today's food logging. It never
+// restricts food entry or adjusts future targets in response to today's intake.
+export const validCalorieGoal = n => Number.isSafeInteger(n) && n>0;
+export function calorieProgress(total,goal){
+  if(!validCalorieGoal(goal))return null;
+  return {goal,total,remaining:Math.max(0,goal-total),above:Math.max(0,total-goal),progress:Math.min(1,total/goal)};
 }

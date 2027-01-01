@@ -5,7 +5,7 @@ import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '20';
+const APP_RELEASE = '21';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -41,7 +41,7 @@ async function checkForUpdates(manual=false){
   finally{checkingUpdates=false;updateLabel();}
 }
 
-const DEFAULTS = { name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
+const DEFAULTS = { calorieGoal:null, name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
 let S = { ...DEFAULTS }, R = [];
 const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, lakeOunces: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, pageMotion: null };
 const $ = (s) => document.querySelector(s);
@@ -172,6 +172,7 @@ function dashboard(d, oz) {
   const goal = Math.max(1, Number(S.waterGoal)||80), pct = Math.min(100, Math.round(100*oz/goal));
   const timed = [...events.map(i=>({time:i.time||'',html:eventRow(i)})),...coaches.map(c=>({time:c.time||'',html:coachEventRow(c)}))].sort((a,b)=>a.time.localeCompare(b.time));
   const schedule = [...trips.map(tripRow), ...timed.map(x=>x.html)];
+  const intake=L.calorieTotal(of('calorie'),d), calorieGoal=L.calorieProgress(intake,S.calorieGoal);
   return `<section class="dashboard" aria-label="Today overview">
   <div class="quick-panel card">
    <div class="dash-title"><span>${icon('water')} <b>Water</b></span><button class="mini-link" data-a="sectionToday" data-v="water">${oz}<small> / ${goal} oz</small> ›</button></div>
@@ -197,7 +198,7 @@ function dashboard(d, oz) {
    <button class="overview-tile card" data-a="sectionToday" data-v="gym">${icon('gym')}<small>Gym</small><b>${esc(workout.title)}</b><span>${workout.items.length ? `${workout.items.filter(i=>gymDone.includes(i.name)).length}/${workout.items.length} exercises` : esc(workout.phase)}</span></button>
    <button class="overview-tile card" data-a="go" data-v="travel">${icon('travel')}<small>${trips.length ? 'On a trip' : 'Next trip'}</small><b>${esc(trips[0]?.name||upcoming?.name||'Nothing planned')}</b><span>${upcoming&&!trips.length ? L.tripCountdown(upcoming,d).label : trips.length ? L.tripCountdown(trips[0],d).label : '+ Plan a trip'}</span></button>
   </div>
-  <button class="sleep-quick card calorie-shortcut" data-a="sectionToday" data-v="calories"><span class="sleep-quick-icon">${icon('calories')}</span><span><b>Calories</b><small>${number(L.calorieTotal(of('calorie'),d))} kcal today</small></span><span class="sleep-quick-action">›</span></button>
+  <button class="sleep-quick card calorie-shortcut" data-a="sectionToday" data-v="calories"><span class="sleep-quick-icon">${icon('calories')}</span><span><b>Calories</b><small>${number(intake)}${calorieGoal?' / '+number(calorieGoal.goal):''} kcal today</small></span><span class="sleep-quick-action">›</span></button>
   <button class="sleep-quick card" data-a="sectionToday" data-v="sleep"><span class="sleep-quick-icon">${icon('sleep')}</span><span><b>Sleep</b><small>${sleepSummary(dayRec(d))||'Log last night’s sleep'}</small></span><span class="sleep-quick-action">›</span></button>
   <button class="sections-link" data-a="sections">${icon('sections')} All sections <span>›</span></button>
   </section>`;
@@ -423,12 +424,23 @@ ${cats.length ? `<section class="card">${cats.map(([c, v]) => `<div class="meter
 <section class="card">${list.map((x) => row(esc(x.category) + (x.note ? ` · ${esc(x.note)}` : ''), `${x.kind === 'income' ? '+' : '−'}${usd(x.amount)} · ${nice(x.date)}`, 'editMoney', x.id)).join('') || empty('Nothing recorded this month.')}</section></div>`;
 };
 
-// Calories are manual food entries, with no imposed target or nutrition estimates.
+// Calorie targets are voluntary, editable reference amounts and only shown
+// on today's page; older dates remain neutral intake records.
+function calorieTarget(total){
+  const p=L.calorieProgress(total,S.calorieGoal);
+  if(!p)return '<button class="calorie-target-set" data-a="editCalorieGoal">+ Set daily target</button>';
+  const difference=p.above?number(p.above)+' kcal above target':p.remaining?number(p.remaining)+' kcal remaining to target':'At target';
+  return `<div class="calorie-target">
+    <div class="calorie-target-heading"><span>Daily target <b>${number(p.goal)} kcal</b></span><button class="mini-link" data-a="editCalorieGoal">Edit</button></div>
+    <div class="calorie-target-track" role="meter" aria-label="Daily calorie intake relative to target" aria-valuemin="0" aria-valuemax="${p.goal}" aria-valuenow="${Math.min(p.goal,p.total)}" aria-valuetext="${number(p.total)} of ${number(p.goal)} calories logged"><span style="width:${p.progress*100}%"></span></div>
+    <small>${difference}</small>
+  </div>`;
+}
 V.calories = () => {
   const d=ui.day||today(),list=of('calorie').filter(c=>c.date===d).sort(newest),total=L.calorieTotal(list,d);
   return `<div class="stack">
   <div class="pager"><button data-a="day" data-v="-1" aria-label="Previous day">‹</button><b>${d===today()?'Today · ':''}${nice(d,{month:'short',day:'numeric'})}</b><button data-a="day" data-v="1" aria-label="Next day" ${d>=today()?'disabled':''}>›</button></div>
-  <section class="card calorie-total"><div class="fitness-heading"><span>${d===today()?'Today’s intake':'Daily intake'}</span><small>${list.length} ${list.length===1?'entry':'entries'}</small></div><div class="calorie-readout"><strong>${number(total)}</strong><span> kcal</span></div><div class="calorie-meal-totals">${L.CALORIE_MEALS.filter(meal=>list.some(c=>c.meal===meal)).map(meal=>`<span>${meal}<b>${number(list.filter(c=>c.meal===meal).reduce((n,c)=>n+c.calories,0))}</b></span>`).join('')}</div></section>
+  <section class="card calorie-total"><div class="fitness-heading"><span>${d===today()?'Today’s intake':'Daily intake'}</span><small>${list.length} ${list.length===1?'entry':'entries'}</small></div><div class="calorie-readout"><strong>${number(total)}</strong><span> kcal</span></div>${d===today()?calorieTarget(total):''}<div class="calorie-meal-totals">${L.CALORIE_MEALS.filter(meal=>list.some(c=>c.meal===meal)).map(meal=>`<span>${meal}<b>${number(list.filter(c=>c.meal===meal).reduce((n,c)=>n+c.calories,0))}</b></span>`).join('')}</div></section>
   <section class="card calorie-add"><div class="fitness-heading"><span>Log food</span></div><div class="calorie-meal-buttons">${L.CALORIE_MEALS.slice(0,4).map(meal=>`<button data-a="addCalorie" data-meal="${meal}">${meal}</button>`).join('')}</div><button class="primary" data-a="addCalorie">+ Add food</button></section>
   <section class="card"><div class="title"><span>Food log</span></div>${list.map(c=>row(`<b>${esc(c.name)}</b><br><small>${esc(c.meal)} · ${clock(c.time)}</small>`,`${number(c.calories)} kcal`,'editCalorie',c.id)).join('')||empty('No food logged for this day.')}</section></div>`;
 };
@@ -513,6 +525,7 @@ ${s.parsed ? `<div class="card"><p>${esc(describe(s.parsed))}</p><button class="
   else if(s.type==='sleep')el.innerHTML=`<div class="panel"><h2>Sleep</h2>${sleepForm(s.date,true)}${close}</div>`;
   else if (s.type === 'setup') el.innerHTML = `<form class="panel column" data-f="settings"><h2>Welcome to Horizon</h2><p class="note">These stay on this iPhone. You can change them later. Your data is erased if you delete the app, so export backups in Settings.</p>${settingsFields()}<button class="primary">Start</button></form>`;
   else if(s.type==='weightGoals')el.innerHTML=`<form class="panel column" data-f="weightGoals"><h2>Weight goals</h2>${field('Starting weight (lb)','startLb',S.startLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Target weight (lb)','goalLb',S.goalLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Starting date','startDate',S.startDate||today(),'type="date"')}<button class="primary">Save goals</button>${close}</form>`;
+  else if(s.type==='calorieGoal')el.innerHTML=`<form class="panel column" data-f="calorieGoal"><h2>Daily calorie target</h2>${field('Target (kcal per day)','goal',L.validCalorieGoal(S.calorieGoal)?S.calorieGoal:'','type="number" min="1" step="1" inputmode="numeric" required')}<p class="note">A flexible reference, not a limit. Leave yourself room for hunger, activity and changing needs. You can always log food.</p><button class="primary">Save target</button>${L.validCalorieGoal(S.calorieGoal)?'<button type="button" class="link" data-a="clearCalorieGoal">Remove target</button>':''}${close}</form>`;
   else if(s.type==='stepGoal')el.innerHTML=`<form class="panel column" data-f="stepGoal" data-d="${esc(s.date)}"><h2>Step goal · ${nice(s.date)}</h2>${field('Steps','goal',s.goal,'type="number" min="1" max="50000" step="1" inputmode="numeric" required')}<label>Apply to<select name="apply"><option value="day">This day only</option><option value="default">Daily default and this day</option></select></label><button class="primary">Save goal</button>${close}</form>`;
   else if (s.type === 'rename') el.innerHTML = `<form class="panel column" data-f="rename"><h2>Fix a place spelling</h2><label>Place<select name="from">${L.placeList(of('poop')).map((p) => `<option>${esc(p.name)}</option>`).join('')}</select></label>${field('Correct spelling', 'to', '', 'required maxlength="40"')}<button class="primary">Rename everywhere</button>${close}</form>`;
   else if (s.type === 'import') el.innerHTML = s.data.purpose==='birthday-setup'?`<div class="panel column"><h2>Add birthdays</h2><p class="note">Add ${s.data.records.length} annual birthday events without changing your other data.</p><button class="primary" data-a="merge">Add birthdays</button>${close}</div>`:`<div class="panel column"><h2>Restore backup</h2><p class="note">Backup from ${esc(new Date(s.data.exported).toLocaleString())}. Merge keeps your current settings. Replace also restores the backup’s settings, which is what you want on a new phone.</p><button class="primary" data-a="merge">Merge with what is here</button><button class="primary danger" data-a="replace">Replace everything</button>${close}</div>`;
@@ -582,6 +595,8 @@ const A = {
   addSleep: ()=>{ui.sheet={type:'sleep',date:today()};drawSheet();},
   editSleep: b=>{ui.sheet={type:'sleep',date:b.dataset.id};drawSheet();},
   weightGoals: ()=>{ui.sheet={type:'weightGoals'};drawSheet();},
+  editCalorieGoal: ()=>{ui.sheet={type:'calorieGoal'};drawSheet();},
+  clearCalorieGoal: async ()=>{await setS({calorieGoal:null});ui.sheet=null;drawSheet();render();toast('Target removed');},
   editStepGoal: b=>{const date=b.dataset.d||today();ui.sheet={type:'stepGoal',date,goal:L.stepSummary(stepsFor(date),S.stepGoal).goal};drawSheet();},
   quick: () => { ui.sheet = { type: 'quick' }; drawSheet(); $('#sheet input').focus(); },
   rename: () => { ui.sheet = { type: 'rename' }; drawSheet(); },
@@ -652,6 +667,11 @@ const SUBMIT = {
     if(date>today()||v.count===''||!L.validStepCount(count))return toast('Enter a whole number of steps for this day');
     const old=stepsFor(date),goal=L.stepSummary(old,S.stepGoal).goal;
     await save({...old,id:'steps-'+date,type:'steps',date,count,goal});render();toast(`${number(count)} steps saved`);
+  },
+  calorieGoal: async v=>{
+    const goal=Number(v.goal);
+    if(!L.validCalorieGoal(goal))return toast('Enter a positive whole-number target');
+    await setS({calorieGoal:goal});ui.sheet=null;drawSheet();render();toast('Daily target saved');
   },
   stepGoal: async (v,form)=>{
     const date=form.dataset.d,goal=Number(v.goal);

@@ -548,3 +548,13 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .calorie-meal-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .calorie-meal-buttons button{border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--card) 82%,white 18%);font-weight:600}
 @media(max-width:365px){.page-tab{flex-basis:76px;min-height:66px;font-size:12px}.page-nav-wrap{padding-left:11px;padding-right:11px}.horizon-page{margin-left:11px;margin-right:11px}}
+
+
+/* Optional daily calorie reference, neutral at and above the target. */
+.calorie-target{display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--line);padding-top:12px}
+.calorie-target-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--soft);font-size:13px}
+.calorie-target-heading b{display:block;color:#f8fbff;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.calorie-target-track{height:9px;border-radius:12px;overflow:hidden;background:#ffffff14;border:1px solid var(--line)}
+.calorie-target-track span{display:block;height:100%;border-radius:12px;background:var(--aqua);transition:width .25s ease}
+.calorie-target>small{color:#f8fbff;font-size:14px}
+.calorie-target-set{border:1px solid var(--line);border-radius:14px;color:var(--sun);background:color-mix(in srgb,var(--card) 82%,white 18%);font-weight:600}
