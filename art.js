@@ -1,11 +1,12 @@
 // Original scenery, drawn as SVG so it works offline and stays sharp.
 const pine = (x, y) => `<use href="#pine" x="${x}" y="${y}"/>`;
 export const lakeHeight = n => Math.round(312 - Math.min(Math.max(n,0),1)*62);
-export function lakeScene(progress, previous=progress, {phase=0}={}) {
+export const canoeResting=at=>at.getHours()>=20||at.getHours()<6;
+export function lakeScene(progress, previous=progress, {phase=0,night=false}={}) {
   const y=lakeHeight(progress),from=lakeHeight(previous);
   const delay=-(Math.max(0,phase)%5.2).toFixed(3)+'s';
   const coupleDelay=-((Math.max(0,phase)+1.3)%5.2).toFixed(3)+'s';
-  return `<svg class="scene" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  return `<svg class="scene${night?' canoe-night':''}" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky-top,#121c48)"/><stop offset=".45" stop-color="var(--sky-mid,#4a3f82)"/><stop offset=".72" stop-color="var(--sky-horizon,#b8648c)"/><stop offset="1" stop-color="var(--sky-horizon,#ffc08a)"/></linearGradient>
 <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lake-top,#e99a93)"/><stop offset=".2" stop-color="var(--lake-mid,#6f79b8)"/><stop offset="1" stop-color="var(--lake-deep,#17305c)"/></linearGradient>
 <radialGradient id="halo"><stop offset="0" stop-color="var(--celestial-glow,#ffe3b0)" stop-opacity=".9"/><stop offset="1" stop-color="var(--celestial-glow,#ffe3b0)" stop-opacity="0"/></radialGradient>
@@ -27,19 +28,50 @@ export function lakeScene(progress, previous=progress, {phase=0}={}) {
 <path d="M65 228q-8-8 0-16t0-16" fill="none" stroke="#f3c8cf" stroke-width="3" stroke-linecap="round" opacity=".6"/>
 <g fill="var(--shore,#10173a)">${pine(10, 266)}${pine(92, 265)}</g>
 <path d="M98 277h54m-46 0v12m22-12v12m20-12v12" stroke="var(--shore,#10173a)" stroke-width="4"/>
-<!-- The original, uncut canoe art floats with the exact same tide as the lake.
-     Only its small rocking transform is animated. No steering or tap handling. -->
+<!-- Both canoes float with the exact same tide as the lake.
+     Only the small rocking transform is animated. No steering or tap handling. -->
 <g class="canoe-level tide" style="--lake-from:${from}px;--lake-to:${y}px;transform:translateY(${y}px)">
  <g transform="translate(151 0)">
   <ellipse cx="0" cy="7" rx="52" ry="4.5" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.1" opacity=".32"/>
   <g class="canoe-rock couple-rock" style="--rock-delay:${coupleDelay}">
-   <image class="lake-canoe" href="./couple-boat.png" x="-53" y="-64" width="106" height="70.6667" preserveAspectRatio="xMidYMid meet"/>
+   <image class="lake-canoe canoe-day-art" href="./couple-boat.png" x="-57.5" y="-69" width="115" height="76.6667" preserveAspectRatio="xMidYMax meet"/>
+   <image class="lake-canoe canoe-night-art" href="./couple-boat-night.png" x="-57.5" y="-69" width="115" height="76.6667" preserveAspectRatio="xMidYMax meet"/>
   </g>
  </g>
  <g transform="translate(270 0)">
   <ellipse cx="0" cy="7" rx="52" ry="4.5" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.1" opacity=".32"/>
   <g class="canoe-rock" style="--rock-delay:${delay}">
-   <image class="lake-canoe" href="./lake-boat.png" x="-54" y="-68" width="108" height="77" preserveAspectRatio="xMidYMid meet"/>
+   <svg class="lake-canoe" x="-50" y="-62.8" width="100" height="71.25" viewBox="0 0 320 228" overflow="visible">
+    <image class="canoe-day-art" href="./lake-boat.png" width="320" height="228"/>
+    <g class="canoe-night-art">
+     <defs>
+      <path id="sleep-dog-cut" d="M0 0H195V90L145 93 121 101 112 109 83 110 78 121 64 129H0Z"/>
+      <path id="sleep-bird-cut" d="M178 70H269V135L248 141 222 136 199 144H178Z"/>
+      <clipPath id="sleep-dog-clip"><use href="#sleep-dog-cut"/></clipPath>
+      <clipPath id="sleep-bird-clip"><use href="#sleep-bird-cut"/></clipPath>
+      <mask id="sleep-canoe-base" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="228">
+       <rect width="320" height="228" fill="white"/>
+       <use href="#sleep-dog-cut" fill="black"/><use href="#sleep-bird-cut" fill="black"/>
+      </mask>
+     </defs>
+     <image href="./lake-boat.png" width="320" height="228" mask="url(#sleep-canoe-base)"/>
+     <!-- Resting heads are static offsets of the original artwork, never animated separately. -->
+     <g transform="rotate(16 99 109)">
+      <g clip-path="url(#sleep-dog-clip)">
+       <image href="./lake-boat.png" width="320" height="228"/>
+       <rect x="105" y="31" width="26" height="22" rx="4" fill="#fcfbfb"/>
+       <path class="sleep-dog-eyelid" d="M110 39 Q117 49 125 41" fill="none" stroke="#141211" stroke-width="3.3" stroke-linecap="round"/>
+      </g>
+     </g>
+     <g transform="rotate(14 221 136)">
+      <g clip-path="url(#sleep-bird-clip)">
+       <image href="./lake-boat.png" width="320" height="228"/>
+       <rect x="216" y="102.5" width="18" height="14" rx="3" fill="#fccf11"/>
+       <path class="sleep-bird-eyelid" d="M220.5 106.5 Q225 114 230.2 107" fill="none" stroke="#242012" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+     </g>
+    </g>
+   </svg>
   </g>
  </g>
 </g>

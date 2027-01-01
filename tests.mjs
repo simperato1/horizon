@@ -166,9 +166,9 @@ test('backup rejects broken location and hydration settings',()=>{
 // and storage fixture. This tests logic and generated markup, not browser layout.
 test('dashboard, quick logging, historical water and wrapped routes smoke test',async()=>{
   const {readFile}=await import('node:fs/promises');
-  const elements=new Map();
+  const elements=new Map(),classStates=new Map();
   const el=(key)=>{
-    if(!elements.has(key))elements.set(key,{innerHTML:'',hidden:true,value:'',focus(){},setAttribute(){},scrollIntoView(){},getBoundingClientRect(){return {top:1000}},classList:{contains(){return false},toggle(){}},parentElement:{scrollTo(){}}});
+    if(!elements.has(key))elements.set(key,{innerHTML:'',hidden:true,value:'',focus(){},setAttribute(){},scrollIntoView(){},getBoundingClientRect(){return {top:1000}},classList:{contains(name){return classStates.get(key)?.has(name)||false},toggle(name,force){if(!classStates.has(key))classStates.set(key,new Set());const classes=classStates.get(key);const enabled=force??!classes.has(name);if(enabled)classes.add(name);else classes.delete(name);return enabled;}},parentElement:{scrollTo(){}}});
     return elements.get(key);
   };
   const changes=new Map();
@@ -296,7 +296,9 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     const skyBefore=cssProps.get('--sky-top'),markupBefore=view();
     mod.syncAtmosphere(new Date(2027,0,4,22,0));
     assert.notEqual(cssProps.get('--sky-top'),skyBefore);assert.equal(view(),markupBefore);
+    assert.ok(el('#s-today > .scene').classList.contains('canoe-night'));
     mod.syncAtmosphere();
+    assert.ok(!el('#s-today > .scene').classList.contains('canoe-night'));
     go('logs'); assert.match(view(),/Opens January 1, 2028/);
     assert.ok(!/habit tracker/i.test(view()));
     go('today');
@@ -535,12 +537,13 @@ test('offline update activates only after all new files cache successfully and p
     calls.push('cache');
     assert.ok(files.some(f=>f.url==='./lake-boat.png'));
     assert.ok(files.some(f=>f.url==='./couple-boat.png'));
+    assert.ok(files.some(f=>f.url==='./couple-boat-night.png'));
     assert.ok(files.some(f=>f.url==='./app.js'));
     assert.ok(files.every(f=>f.options.cache==='reload'));
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v30');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v32');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -551,7 +554,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -612,8 +615,10 @@ test('two intact canoes rock independently at fixed positions and rise with the 
     const scene=lakeScene(progress,previous,{phase:100});
     const heightStyle='--lake-from:'+lakeHeight(previous)+'px;--lake-to:'+lakeHeight(progress)+'px;transform:translateY('+lakeHeight(progress)+'px)';
     assert.equal(scene.split(heightStyle).length,3);
-    assert.equal((scene.match(/href="\.\/lake-boat\.png"/g)||[]).length,1);
+    assert.equal((scene.match(/href="\.\/lake-boat\.png"/g)||[]).length,4);
+    assert.equal((scene.match(/class="canoe-day-art" href="\.\/lake-boat\.png"/g)||[]).length,1);
     assert.equal((scene.match(/href="\.\/couple-boat\.png"/g)||[]).length,1);
+    assert.equal((scene.match(/href="\.\/couple-boat-night\.png"/g)||[]).length,1);
     assert.match(scene,/translate\(151 0\)/);
     assert.match(scene,/translate\(270 0\)/);
     const delays=[...scene.matchAll(/--rock-delay:([^"]+)/g)].map(m=>m[1]);
@@ -625,6 +630,28 @@ test('two intact canoes rock independently at fixed positions and rise with the 
   assert.match(css,/@keyframes canoe-rock-only/);
   assert.doesNotMatch(css,/canoe-turn|canoe-cruise|canoe-hop|canoe-hello|canoe-row/);
   assert.match(css,/prefers-reduced-motion:reduce\)\{\.canoe-rock\{animation:none!important/);
+});
+
+test('both canoes select local nighttime sleeping artwork and retain the same water level and scale',async()=>{
+  const {lakeScene,canoeResting}=await import('./art.js');
+  const {readFile}=await import('node:fs/promises');
+  const at=(h,m)=>new Date(2027,0,4,h,m);
+  for(const [h,m,night] of [[5,59,true],[6,0,false],[19,59,false],[20,0,true],[0,0,true]]){
+    assert.equal(canoeResting(at(h,m)),night);
+    const scene=lakeScene(.5,.4,{night:canoeResting(at(h,m))});
+    assert.match(scene,night?/class="scene canoe-night"/:/class="scene"/);
+    assert.equal((scene.match(/width="115" height="76.6667"/g)||[]).length,2);
+    assert.match(scene,/class="lake-canoe" x="-50" y="-62.8" width="100" height="71.25"/);
+    assert.match(scene,/rotate\(16 99 109\)/);
+    assert.match(scene,/rotate\(14 221 136\)/);
+    assert.match(scene,/class="sleep-dog-eyelid" d="M110 39 Q117 49 125 41"/);
+    assert.match(scene,/class="sleep-bird-eyelid" d="M220.5 106.5 Q225 114 230.2 107"/);
+    assert.equal((scene.match(/transform:translateY\(281px\)/g)||[]).length,2);
+  }
+  const css=await readFile(new URL('./styles.css',import.meta.url),'utf8');
+  assert.match(css,/\.canoe-night-art\{display:none\}/);
+  assert.match(css,/\.canoe-night \.canoe-day-art\{display:none\}/);
+  assert.match(css,/\.canoe-night \.canoe-night-art\{display:inline\}/);
 });
 
 test('horizontal swipe direction and page boundaries',()=>{
@@ -667,7 +694,10 @@ test('keeps the graphite Home Screen icon and caches the original canoe artwork'
  }
  assert.ok(sw.includes('./lake-boat.png'));
  assert.ok(sw.includes('./couple-boat.png'));
- const art=await read('./couple-boat.png');
- assert.equal(art.readUInt32BE(16),1536);assert.equal(art.readUInt32BE(20),1024);
+ assert.ok(sw.includes('./couple-boat-night.png'));
+ for(const path of ['./couple-boat.png','./couple-boat-night.png']){
+  const art=await read(path);
+  assert.equal(art.readUInt32BE(16),1536);assert.equal(art.readUInt32BE(20),1024);
+ }
  assert.ok(!sw.includes('./canoe.js'));
 });

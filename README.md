@@ -1,12 +1,12 @@
 # Horizon
 
-Version 27 - Two stationary rocking canoes (offline cache horizon-v30).
+Version 29 - Relaxed, closed-eye nighttime canoe poses (offline cache horizon-v32).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_27.zip` in the Files app (tap it).
+1. Unzip `Horizon_29.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,8 +23,8 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 27; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
-If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js, lake-boat.png and couple-boat.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 29; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js, lake-boat.png, couple-boat.png and couple-boat-night.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
 The IndexedDB database name and schema (version 1), manual record IDs, and backup format
@@ -35,7 +35,7 @@ coaching notes are kept. Back up before updating.
 
 ## Home Screen icon
 
-This release replaces all three icon sizes with the green and white sunrise mark.
+This release retains the existing graphite Home Screen icon.
 The app itself keeps its existing day/night colors. iOS may retain the old icon
 on an already installed app. Do not remove the existing app just to refresh its
 icon unless you have first exported and verified a private backup; deleting an
@@ -176,10 +176,14 @@ after you close and reopen the app (sometimes twice). Test with `node --test tes
 Do not put personal details in the code, because the repository is public.
 
 ## Living lake
-- The unchanged original Snoopy and Woodstock red canoe sits beside a blue
-  canoe featuring the approved cartoon couple. Each gently rocks independently
-  at a fixed horizontal position. Both rise with the same lake level when water
-  is logged.
+- The original Snoopy and Woodstock red canoe sits beside a blue canoe
+  featuring the approved cartoon couple. The adult-sized characters are visually
+  balanced by seated height; Woodstock stays small. Each boat gently rocks
+  independently at a fixed horizontal position, and both rise with the lake.
+- Both boats automatically switch to sleeping poses from 8 PM to 6 AM local
+  time, even when the app stays open. The couple closes their eyes and lowers
+  their paddles; the original Snoopy and Woodstock artwork uses lowered heads
+  and relaxed closed eyelids during the night. Daytime art is untouched.
 - No turning, paddling, flying, tapping, waving, hearts or special reactions.
   The sun, moon, time-based colors and water cup work as before.
 - Both illustrations are local offline assets. The app includes the cartoon

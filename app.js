@@ -1,11 +1,11 @@
 import * as L from './logic.js';
 import * as db from './db.js';
-import { lakeScene, banner, pitch, body, glass } from './art.js';
+import { lakeScene, canoeResting, banner, pitch, body, glass } from './art.js';
 import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '27';
+const APP_RELEASE = '29';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -58,6 +58,7 @@ function syncAtmosphere(at=now()) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',vars['--bg']);
   const reminder=document.querySelector('#weigh-reminder');
   if(reminder)reminder.hidden=!L.weighInDue(R,at);
+  document.querySelector('#s-today > .scene')?.classList.toggle('canoe-night',canoeResting(at));
   const heading=document.querySelector('#hero-greeting');
   const message=greeting(at);
   if(heading&&heading.textContent!==message)heading.textContent=message;
@@ -207,7 +208,7 @@ function heroView(){
   const sameDay=ui.lakeDay===d, previous=sameDay?(ui.lake??progress):progress;
   // Both the water and boat rise together. The boat itself only rocks.
   ui.lake=progress;ui.lakeDay=d;
-  const canoe={phase:Date.now()/1000};
+  const canoe={phase:Date.now()/1000,night:canoeResting(now())};
   return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>`;
 }
 V.today = () => {

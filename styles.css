@@ -470,8 +470,11 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .sleep-quick.card{padding:8px 12px;min-height:54px}
 .sleep-quick-action{font-size:22px}
 
-/* Stationary original canoe: one uncut picture, a slow rocking loop.
-   Its parent moves only with the water level. */
+/* Stationary canoes: switch static day/night artwork; the only character
+   motion is the slow rocking loop. Parent moves with the water level. */
+.canoe-night-art{display:none}
+.canoe-night .canoe-day-art{display:none}
+.canoe-night .canoe-night-art{display:inline}
 .canoe-rock{transform-origin:0 0;animation:canoe-rock-only 5.2s ease-in-out infinite;animation-delay:var(--rock-delay,0s)}
 @keyframes canoe-rock-only{
   0%,100%{transform:translateY(0px) rotate(-1.5deg)}
