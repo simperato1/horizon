@@ -217,6 +217,18 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/72\/100/);
     assert.doesNotMatch(view(),/Back up your data to Files/);
     assert.ok(view().indexOf('id="s-sleep"')<view().indexOf('id="s-settings"'));
+    assert.match(view(),/class="sleep-quick card" data-a="sectionToday" data-v="sleep"/);
+    assert.ok(view().indexOf('class="sleep-quick card"')<view().indexOf('class="sections-link"'));
+    assert.match(view(),/<details class="sleep-fold" >/);
+    assert.equal(mod.ui.sleepOpen,false);
+    mod.ui.days.sleep='2027-01-03';
+    mod.A.sectionToday({dataset:{v:'sleep'}});
+    assert.equal(mod.ui.days.sleep,null);
+    assert.equal(mod.ui.sleepOpen,true);
+    assert.equal(el('#s-sleep details').open,true);
+    assert.equal(mod.ui.sheet,null);
+    mod.render();
+    assert.match(view(),/<details class="sleep-fold" open>/);
     mod.A.addSleep();
     assert.match(el('#sheet').innerHTML,/name="score"[^>]*value="72"/);
     assert.match(el('#sheet').innerHTML,/type="range"/);
@@ -437,7 +449,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v20');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v21');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -448,7 +460,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{

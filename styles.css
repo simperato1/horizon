@@ -461,3 +461,11 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .sleep-form input[type=range]{padding:0;min-height:44px;background:transparent;border:0;box-shadow:none;accent-color:var(--aqua);cursor:pointer}
 .sleep-range-labels{display:flex;justify-content:space-between;margin-top:-10px;margin-bottom:4px}
 .sleep-history{padding:10px 0 0;font-size:14px}
+
+/* Sleep folds exactly like Settings; the home shortcut stays compact. */
+.sleep-fold>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.sleep-fold>summary::-webkit-details-marker{display:none}
+.sleep-fold[open] .settings-chevron{transform:rotate(180deg)}
+.sleep-fold[open]>summary{margin-bottom:12px}
+.sleep-quick.card{padding:8px 12px;min-height:54px}
+.sleep-quick-action{font-size:22px}

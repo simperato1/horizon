@@ -5,7 +5,7 @@ import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '17';
+const APP_RELEASE = '18';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -43,7 +43,7 @@ async function checkForUpdates(manual=false){
 
 const DEFAULTS = { name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
 let S = { ...DEFAULTS }, R = [];
-const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, settingsOpen: false };
+const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, settingsOpen: false, sleepOpen: false };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const now = () => new Date();
@@ -176,8 +176,6 @@ function dashboard(d, oz) {
    <div class="quick-divider"></div>
    <div class="dash-title"><span>${icon('logs')} <b>Log</b></span><div class="log-head-controls">${notSolidToggle()}<button class="mini-link" data-a="go" data-v="logs">History ›</button></div></div>
    <div class="quick compact-log">${S.places.map(p=>`<button data-a="poop" data-v="${esc(p)}">${esc(p)}</button>`).join('')}<button data-a="go" data-v="logs">+ Other</button></div>
-   <div class="quick-divider"></div>
-   <button class="sleep-quick" data-a="addSleep"><span class="sleep-quick-icon">${icon('sleep')}</span><span><b>Sleep</b><small>${sleepSummary(dayRec(d))||'Log last night’s sleep'}</small></span><span class="sleep-quick-action">${sleepSummary(dayRec(d))?'Edit':'Log'} ›</span></button>
   </div>
   <div class="card agenda">
    <div class="dash-title"><span>${icon('plan')} <b>Today's plan</b></span><button class="mini-link" data-a="openToday">Calendar ›</button></div>
@@ -195,13 +193,16 @@ function dashboard(d, oz) {
    <button class="overview-tile card" data-a="sectionToday" data-v="gym">${icon('gym')}<small>Gym</small><b>${esc(workout.title)}</b><span>${workout.items.length ? `${workout.items.filter(i=>gymDone.includes(i.name)).length}/${workout.items.length} exercises` : esc(workout.phase)}</span></button>
    <button class="overview-tile card" data-a="go" data-v="travel">${icon('travel')}<small>${trips.length ? 'On a trip' : 'Next trip'}</small><b>${esc(trips[0]?.name||upcoming?.name||'Nothing planned')}</b><span>${upcoming&&!trips.length ? L.tripCountdown(upcoming,d).label : trips.length ? L.tripCountdown(trips[0],d).label : '+ Plan a trip'}</span></button>
   </div>
+  <button class="sleep-quick card" data-a="sectionToday" data-v="sleep"><span class="sleep-quick-icon">${icon('sleep')}</span><span><b>Sleep</b><small>${sleepSummary(dayRec(d))||'Log last night’s sleep'}</small></span><span class="sleep-quick-action">›</span></button>
   <button class="sections-link" data-a="sections">${icon('sections')} All sections <span>›</span></button>
   </section>`;
 }
 V.today = () => {
   const d = today(), oz = waterToday(), progress = Math.min(1,oz/Math.max(1,S.waterGoal));
   const previous = ui.lake ?? progress; ui.lake = progress;
-  const parts = SECTIONS.filter(([k])=>k!=='settings').map(([k,e,t]) => { ui.day = ui.days[k] || null; return `<section class="part" id="s-${k}" data-sec="${k}"><header class="section-title">${icon(k)}<h2>${t}</h2>${k==='travel'?'<button class="trip-add" data-a="addTrip" aria-label="Add trip">+</button>':'<button class="section-up" data-a="go" data-v="today" aria-label="Back to home">↑</button>'}</header>${V[k]()}</section>`; }).join('');
+  const parts = SECTIONS.filter(([k])=>!['settings','sleep'].includes(k)).map(([k,e,t]) => { ui.day = ui.days[k] || null; return `<section class="part" id="s-${k}" data-sec="${k}"><header class="section-title">${icon(k)}<h2>${t}</h2>${k==='travel'?'<button class="trip-add" data-a="addTrip" aria-label="Add trip">+</button>':'<button class="section-up" data-a="go" data-v="today" aria-label="Back to home">↑</button>'}</header>${V[k]()}</section>`; }).join('');
+  ui.day = ui.days.sleep || null;
+  const sleep = V.sleep();
   ui.day = null;
   return `<div class="hero" id="s-today">${lakeScene(progress,previous)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>
 <div class="stack home-stack">
@@ -209,7 +210,7 @@ V.today = () => {
 ${dashboard(d,oz)}
 ${now().getMonth() === 0 && lastYearReady() ? `<button class="tile plum wide" data-a="wrapped" data-y="${now().getFullYear()-1}"><b>Your ${now().getFullYear()-1} Wrapped is ready ✨</b><small>Tap to reveal</small></button>` : ''}
 ${overdue().length ? `<button class="tile wide" data-a="roll">Move ${overdue().length} unfinished task(s) to today</button>` : ''}
-${parts}<section class="part" id="s-settings" data-sec="settings"><details class="settings-fold" ${ui.settingsOpen?'open':''}><summary class="section-title">${icon('settings')}<h2>Settings</h2><span class="settings-chevron">⌄</span></summary>${V.settings()}</details></section></div>`;
+${parts}<section class="part" id="s-sleep" data-sec="sleep"><details class="sleep-fold" ${ui.sleepOpen?'open':''}><summary class="section-title">${icon('sleep')}<h2>Sleep</h2><span class="settings-chevron" aria-hidden="true">⌄</span></summary>${sleep}</details></section><section class="part" id="s-settings" data-sec="settings"><details class="settings-fold" ${ui.settingsOpen?'open':''}><summary class="section-title">${icon('settings')}<h2>Settings</h2><span class="settings-chevron">⌄</span></summary>${V.settings()}</details></section></div>`;
 };
 const tripDates = t => {
   const fmt={month:'short',day:'numeric',year:'numeric'};
@@ -495,7 +496,7 @@ function go(view) {
   ui.view = onHome ? 'today' : view;
   if (was !== ui.view || !onHome) render();
   if (!onHome || view === 'today') scrollTo({ top: 0, behavior: 'smooth' });
-  else { if(view==='settings'){ui.settingsOpen=true;const fold=$('#s-settings details');if(fold)fold.open=true;} $('#s-' + view).scrollIntoView({ behavior: was === 'today' ? 'smooth' : 'auto' }); }
+  else { if(view==='settings'||view==='sleep'){ui[view+'Open']=true;const fold=$('#s-'+view+' details');if(fold)fold.open=true;} $('#s-' + view).scrollIntoView({ behavior: was === 'today' ? 'smooth' : 'auto' }); }
 }
 const setDay = (b, d) => { ui.days[b.closest('[data-sec]').dataset.sec] = d; render(); };
 const toggle = async (id, key, i) => { const r = structuredClone(byId(id)); r[key][i].done = !r[key][i].done; await save(r); render(); };
@@ -643,6 +644,7 @@ function updateSleepSlider(el){
 }
 function render() {
   const settingsFold=document.querySelectorAll('.settings-fold')[0];if(settingsFold)ui.settingsOpen=settingsFold.open;
+  const sleepFold=document.querySelectorAll('.sleep-fold')[0];if(sleepFold)ui.sleepOpen=sleepFold.open;
   const folds=[...document.querySelectorAll('details[data-trip-fold]')];
   if(folds.length)ui.openTrips=new Set(folds.filter(f=>f.open).map(f=>f.dataset.tripFold));
   const drafts = new Map(fields().filter((el) => el.value !== el.defaultValue && el.form.dataset.f !== submitted).map((el) => [fieldKey(el), el.value]));
