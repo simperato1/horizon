@@ -191,8 +191,8 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     saveSettings:async()=>{},
     replaceAll:async (rows,s)=>{dbRecords.clear();for(const r of rows)dbRecords.set(r.id,structuredClone(r));if(s)Object.assign(settings,s);},
   };
-  const cssProps=new Map();
-  set('document',{documentElement:{style:{setProperty:(k,v)=>cssProps.set(k,v)}},querySelector:el,querySelectorAll:()=>[],addEventListener(){},activeElement:null});set('navigator',{});set('addEventListener',()=>{});set('scrollTo',()=>{});
+  const cssProps=new Map(),listeners=new Map();
+  set('document',{documentElement:{style:{setProperty:(k,v)=>cssProps.set(k,v)}},querySelector:el,querySelectorAll:()=>[],addEventListener(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);},activeElement:null});set('navigator',{});set('addEventListener',()=>{});set('scrollTo',()=>{});
   set('setInterval',()=>0);set('setTimeout',()=>0);set('clearTimeout',()=>{});set('confirm',()=>false);set('__horizonFixtureDB',stub);set('__horizonFixtureNow',new Date(2027,0,4,9,30));
   try{
     let source=await readFile(new URL('./app.js',import.meta.url),'utf8');
@@ -202,7 +202,9 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     source+='\nexport {V,A,ui,R,S,render,SUBMIT,syncAtmosphere};';
     const mod=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     const view=()=>el('#view').innerHTML;
-    assert.equal((view().match(/class="part"/g)||[]).length,9);
+    const go=v=>mod.A.go({dataset:{v}});
+    assert.equal((view().match(/class="part horizon-page/g)||[]).length,1);
+    assert.match(view(),/data-sec="today"/);
     assert.match(view(),/Today.s plan/);
     assert.match(view(),/All sections/);
     assert.match(view(),/Full body A/);
@@ -210,7 +212,7 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/canoe-route/);
     assert.match(view(),/canoe-paddle/);
     assert.doesNotMatch(view(),/class="scene[^"]*canoe-splashing/);
-    assert.match(view(),/10,000 steps/);
+    go('gym'); assert.match(view(),/10,000 steps/); go('today');
     assert.equal(mod.V.journal,undefined);
     assert.doesNotMatch(view(),/s-journal|data-v="journal"|Mood history|Prior sample entry/);
     assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').journal,'Prior sample entry');
@@ -219,19 +221,18 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/sleep-quick/);
     assert.match(view(),/72\/100/);
     assert.doesNotMatch(view(),/Back up your data to Files/);
-    assert.ok(view().indexOf('id="s-sleep"')<view().indexOf('id="s-settings"'));
+    assert.ok(view().indexOf('data-v="sleep" aria-pressed')<view().indexOf('data-v="settings" aria-pressed'));
     assert.match(view(),/class="sleep-quick card" data-a="sectionToday" data-v="sleep"/);
     assert.ok(view().indexOf('class="sleep-quick card"')<view().indexOf('class="sections-link"'));
-    assert.match(view(),/<details class="sleep-fold" >/);
-    assert.equal(mod.ui.sleepOpen,false);
+    assert.doesNotMatch(view(),/class="column sleep-form"/);
     mod.ui.days.sleep='2027-01-03';
     mod.A.sectionToday({dataset:{v:'sleep'}});
     assert.equal(mod.ui.days.sleep,null);
-    assert.equal(mod.ui.sleepOpen,true);
-    assert.equal(el('#s-sleep details').open,true);
+    assert.equal(mod.ui.view,'sleep');
     assert.equal(mod.ui.sheet,null);
     mod.render();
-    assert.match(view(),/<details class="sleep-fold" open>/);
+    assert.match(view(),/data-sec="sleep"/);
+    assert.match(view(),/name="score"/);
     mod.A.addSleep();
     assert.match(el('#sheet').innerHTML,/name="score"[^>]*value="72"/);
     assert.match(el('#sheet').innerHTML,/type="range"/);
@@ -256,11 +257,12 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(mod.V.travel(),/12 days/);
     assert.match(mod.V.travel(),/trip-summary/);
     assert.match(view(),/aria-label="Add trip"/);
-    assert.match(view(),/Next trip/);
+    go('today'); assert.match(view(),/Next trip/);
     mod.ui.day='2027-01-16';
     assert.match(mod.V.plan(),/Weekend away/);
     mod.ui.day=null;
 
+    go('gym');
     await Promise.all([mod.A.gym({dataset:{d:'2027-01-04',v:'Chest press machine'}}),mod.A.gym({dataset:{d:'2027-01-04',v:'Leg press'}})]);
     assert.deepEqual(mod.R.find(r=>r.id==='gym-2027-01-04').done,['Chest press machine','Leg press']);
     assert.match(view(),/trained on the selected day: chest, arms, legs/);
@@ -293,8 +295,9 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     mod.syncAtmosphere(new Date(2027,0,4,22,0));
     assert.notEqual(cssProps.get('--sky-top'),skyBefore);assert.equal(view(),markupBefore);
     mod.syncAtmosphere();
-    assert.match(view(),/Opens January 1, 2028/);
+    go('logs'); assert.match(view(),/Opens January 1, 2028/);
     assert.ok(!/habit tracker/i.test(view()));
+    go('today');
     await mod.A.water({dataset:{d:'2027-01-04',v:'16'}});
     assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1);
     assert.match(view(),/16<small> \/ 80 oz/);
@@ -305,9 +308,10 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(el('#sheet').innerHTML,/value="2027-01-03"/);
     await mod.SUBMIT.record({date:'2027-01-03',time:'12:00',oz:'32'});
     assert.equal(mod.R.find(r=>r.type==='water'&&r.date==='2027-01-03').oz,32);
+    go('logs');
     mod.A.toggleNotSolid();
     assert.equal(mod.ui.logNotSolid,true);
-    assert.equal((view().match(/data-a="toggleNotSolid"[^>]*aria-pressed="true"/g)||[]).length,2);
+    assert.equal((view().match(/data-a="toggleNotSolid"[^>]*aria-pressed="true"/g)||[]).length,1);
     await mod.A.poop({dataset:{v:'Home'}});
     assert.equal(mod.R.find(r=>r.type==='poop').time,'09:30');
     assert.equal(mod.R.find(r=>r.type==='poop').notSolid,true);
@@ -334,7 +338,8 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.doesNotMatch(view(),/2026 Wrapped/);
     assert.match(view(),/2027 Wrapped/);
     mod.A.wrapped({dataset:{y:'2026'}});
-    assert.equal(mod.ui.view,'today');
+    assert.equal(mod.ui.view,'logs');
+    go('today');
     assert.equal(mod.R.filter(L.isImportedCalendar).length,0);
     assert.equal(mod.R.some(r=>r.title==='Old event'),false);
     assert.equal(mod.R.some(r=>r.title==='Premier U13 Boys Match'),false);
@@ -380,6 +385,57 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(mod.V.coaching(),/Two touch/);
     assert.match(mod.V.coaching(),/Small sided/);
     assert.doesNotMatch(mod.V.plan(),/Previous match/);
+    // Food entries are independent by day and survive backup validation.
+    go('calories');
+    assert.match(view(),/No food logged for this day/);
+    assert.match(view(),/data-sec="calories"/);
+    mod.A.addCalorie({dataset:{meal:'Breakfast'}});
+    assert.match(el('#sheet').innerHTML,/value="Breakfast" selected/);
+    await mod.SUBMIT.record({name:'Toast',meal:'Breakfast',calories:'250',date:'2027-01-04',time:'08:30'});
+    mod.A.addCalorie({dataset:{meal:'Snack'}});
+    await mod.SUBMIT.record({name:'Yogurt',meal:'Snack',calories:'150',date:'2027-01-04',time:'09:00'});
+    assert.match(view(),/<strong>400<\/strong>/);
+    const toast=mod.R.find(r=>r.type==='calorie'&&r.name==='Toast');
+    mod.A.editCalorie({dataset:{id:toast.id}});
+    await mod.SUBMIT.record({name:'Toast',meal:'Breakfast',calories:'300',date:'2027-01-04',time:'08:30'});
+    assert.match(view(),/<strong>450<\/strong>/);
+    mod.A.editCalorie({dataset:{id:mod.R.find(r=>r.type==='calorie'&&r.name==='Yogurt').id}});
+    await mod.A.delete();
+    assert.match(view(),/<strong>300<\/strong>/);
+    mod.A.addCalorie({dataset:{meal:'Dinner'}});
+    await mod.SUBMIT.record({name:'Soup',meal:'Dinner',calories:'200',date:'2027-01-03',time:'18:00'});
+    assert.match(view(),/<strong>300<\/strong>/);
+    mod.ui.days.calories='2027-01-03';mod.render();
+    assert.match(view(),/<strong>200<\/strong>/);
+    assert.match(view(),/Soup/);assert.doesNotMatch(view(),/Toast/);
+    mod.A.addCalorie({dataset:{meal:'Dinner'}});
+    await mod.SUBMIT.record({name:'Invalid',meal:'Dinner',calories:'-1',date:'2027-01-03',time:'18:00'});
+    await mod.SUBMIT.record({name:'Invalid',meal:'Dinner',calories:'',date:'2027-01-03',time:'18:00'});
+    await mod.SUBMIT.record({name:'Invalid',meal:'Dinner',calories:'30',date:'2027-01-05',time:'18:00'});
+    assert.equal(mod.R.filter(r=>r.type==='calorie').length,2);
+    mod.A.close();
+    assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,records:mod.R,settings:mod.S}));
+    go('today');assert.match(view(),/300 kcal today/);
+    mod.A.shiftSection({dataset:{v:'-1'}});assert.equal(mod.ui.view,'today');
+    mod.A.shiftSection({dataset:{v:'1'}});assert.equal(mod.ui.view,'water');
+    mod.A.shiftSection({dataset:{v:'1'}});assert.equal(mod.ui.view,'logs');
+    go('settings');mod.A.shiftSection({dataset:{v:'1'}});assert.equal(mod.ui.view,'settings');
+    // Exercise the actual pointer event handlers, not only the direction helper.
+    go('today');
+    const target={closest:sel=>sel==='#section-content'?{}:null};
+    const swipe=(dx,dy,t=target)=>{
+      const event={target:t,isPrimary:true,button:0,pointerId:1,clientX:180,clientY:480};
+      listeners.get('pointerdown').forEach(fn=>fn(event));
+      listeners.get('pointerup').forEach(fn=>fn({...event,clientX:180+dx,clientY:480+dy}));
+    };
+    swipe(-100,5);assert.equal(mod.ui.view,'water');
+    swipe(-20,150);assert.equal(mod.ui.view,'water');
+    swipe(-100,5,{closest:sel=>sel==='#section-content'||sel.includes('input')?{}:null});assert.equal(mod.ui.view,'water');
+    swipe(100,5);assert.equal(mod.ui.view,'today');
+    for(const page of ['water','logs','plan','travel','gym','calories','coaching','money','sleep','settings']){
+      go(page);assert.match(view(),new RegExp('data-sec="'+page+'"'));
+      assert.equal((view().match(/class="part horizon-page/g)||[]).length,1);
+    }
     // A private birthday setup must merge without wiping existing data, including
     // when a previous import already migrated the same birthday.
     mod.ui.sheet={type:'import',data:{app:'horizon',version:1,purpose:'birthday-setup',records:[{...bday,updated:0},{id:'birthday:02-02|example birthday',type:'item',kind:'event',title:'Example Birthday',date:'2027-02-02',time:'',repeatYearly:true,category:'birthday'}]}};
@@ -409,7 +465,8 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.doesNotMatch(el('#sheet').innerHTML,/Journal/);
     assert.match(el('#sheet').innerHTML,/All sections/);
     mod.A.sectionGo({dataset:{v:'today'}});
-    assert.equal((view().match(/class="part"/g)||[]).length,9);
+    assert.equal((view().match(/class="part horizon-page/g)||[]).length,1);
+    assert.match(view(),/data-sec="today"/);
   } finally{
     for(const [key,desc] of changes)if(desc)Object.defineProperty(globalThis,key,desc);else delete globalThis[key];
   }
@@ -454,7 +511,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v22');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v23');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -465,7 +522,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -534,4 +591,24 @@ test('canoe floats with the lake and reacts only to a new water log, with a sing
   assert.equal(canoeResting(new Date(2027,0,1,6)),false);
   assert.equal(canoeResting(new Date(2027,0,1,20)),true);
   assert.match(lakeScene(1,.9,{splash:true,celebrate:true,night:true}),/class="scene canoe-night canoe-splashing canoe-celebrating"/);
+});
+
+test('horizontal swipe direction and page boundaries',()=>{
+  const pages=['today','water','logs'];
+  assert.equal(L.adjacentSection(pages,'today',1),'water');
+  assert.equal(L.adjacentSection(pages,'logs',1),null);
+  assert.equal(L.adjacentSection(pages,'today',-1),null);
+  assert.equal(L.adjacentSection(pages,'water',-1),'today');
+  assert.equal(L.sectionSwipeDirection(-90,20),1);
+  assert.equal(L.sectionSwipeDirection(90,20),-1);
+  assert.equal(L.sectionSwipeDirection(30,0),0);
+  assert.equal(L.sectionSwipeDirection(100,100),0);
+});
+test('calorie records validate and daily totals are independent',()=>{
+  const r={id:'food-1',type:'calorie',name:'Example',meal:'Lunch',calories:500,date:'2027-01-04',time:'12:00'};
+  assert.equal(L.validCalorieRecord(r),true);
+  assert.equal(L.validCalorieRecord({...r,calories:0}),true);
+  for(const patch of [{calories:-1},{calories:2.5},{calories:NaN},{name:' '},{meal:'Nonsense'},{date:'2027-02-30'},{time:'99:00'}])assert.equal(L.validCalorieRecord({...r,...patch}),false);
+  assert.equal(L.calorieTotal([r,{...r,date:'2027-01-03'}, {...r,type:'water'}],r.date),500);
+  assert.doesNotThrow(()=>L.checkBackup({app:'horizon',version:1,records:[r]}));
 });

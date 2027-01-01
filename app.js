@@ -5,7 +5,7 @@ import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '19';
+const APP_RELEASE = '20';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -43,7 +43,7 @@ async function checkForUpdates(manual=false){
 
 const DEFAULTS = { name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
 let S = { ...DEFAULTS }, R = [];
-const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, lakeOunces: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, settingsOpen: false, sleepOpen: false };
+const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, lakeOunces: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, pageMotion: null };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const now = () => new Date();
@@ -125,7 +125,7 @@ const logPoop = (place) => {
 };
 
 /* ---------- shared pieces ---------- */
-const head = (title, back) => ui.view === 'today' ? '' : `${banner()}<header class="head">${back ? `<button class="back" data-a="go" data-v="${back}">‹ Back</button>` : ''}<h1>${title}</h1></header>`;
+const head = (title, back) => ui.view !== 'wrapped' ? '' : `${banner()}<header class="head">${back ? `<button class="back" data-a="go" data-v="${back}">‹ Back</button>` : ''}<h1>${title}</h1></header>`;
 const row = (main, sub, edit, id) => `<button class="row" data-a="${edit}" data-id="${esc(id)}"><span>${main}</span><small>${sub}</small></button>`;
 const empty = (t) => `<p class="empty">${t}</p>`;
 const check = (on, label, extra, a, data) => `<button class="check${on ? ' on' : ''}" data-a="${a}" ${data} aria-pressed="${on}"><i>${on ? '✓' : ''}</i><span>${label}</span><small>${extra}</small></button>`;
@@ -141,7 +141,9 @@ const taskRow = (i) => `<div class="item"><button class="tick${i.done ? ' on' : 
 
 /* ---------- screens ---------- */
 const V = {};
-const SECTIONS = [['water','💧','Water'],['logs','🪵','Log'],['plan','📅','Calendar'],['travel','✈️','Trips'],['gym','🏋️','Gym'],['coaching','⚽','Coaching'],['money','💵','Money'],['sleep','🌙','Sleep'],['settings','⚙️','Settings']];
+const SECTIONS = [['water','💧','Water'],['logs','🪵','Log'],['plan','📅','Calendar'],['travel','✈️','Trips'],['gym','🏋️','Gym'],['calories','🍽️','Calories'],['coaching','⚽','Coaching'],['money','💵','Money'],['sleep','🌙','Sleep'],['settings','⚙️','Settings']];
+const PAGE_TABS = [['today','','Home'], ...SECTIONS];
+const pageIds = PAGE_TABS.map(([id])=>id);
 const waterToday = () => of('water').filter((w) => w.date === today()).reduce((s, w) => s + w.oz, 0);
 const ICONS = {
  today:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
@@ -149,6 +151,7 @@ const ICONS = {
  plan:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2m4 0h2m-8 4h2"/>',
  travel:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M11 13 22 2"/>',
  gym:'<path d="M6 7v10m12-10v10M3 10v4m18-4v4M6 12h12"/>',
+ calories:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/><path d="M2 3v6a2 2 0 0 0 4 0V3M4 3v18M22 3c-3 2-3 7 0 9v9"/>',
  coaching:'<circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.5 4.5h-5L8 11l4-3Zm0 0V3m4 8 5-1m-6.5 5.5 3 4m-8-4-3 4M8 11 3 10"/>',
  money:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.1M18 15h.1"/>',
  sleep:'<path d="M20.5 15A9 9 0 0 1 9 3.5a9 9 0 1 0 11.5 11.5Z"/><path d="M17 3v4m-2-2h4"/>',
@@ -157,7 +160,7 @@ const ICONS = {
 };
 const icon = (key) => key === 'logs' ? '<span class="log-icon" aria-hidden="true">🪵</span>' : '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[key] || ICONS.sections) + '</svg>';
 const waterButtons = (date) => [[16, 'Bottle'], [32, 'Big bottle'], [S.cup, 'Cup']].map(([n, l], i) => `<button class="water-preset w${i}" data-a="water" data-v="${n}" data-d="${date}" aria-label="${l}, ${n} ounces"><span class="bottle-shape" aria-hidden="true"></span><span><b>+${n} <small>oz</small></b><small class="preset-name">${l}</small></span></button>`).join('');
-const sectionMenu = () => `<div class="section-grid">${[['today','','Home'], ...SECTIONS].map(([key,,title]) => `<button data-a="sectionGo" data-v="${key}">${icon(key)}<span>${title}</span></button>`).join('')}</div>`;
+const sectionMenu = () => `<div class="section-grid">${PAGE_TABS.map(([key,,title]) => `<button data-a="sectionGo" data-v="${key}">${icon(key)}<span>${title}</span></button>`).join('')}</div>`;
 function dashboard(d, oz) {
   const items = itemsOn(d), tasks = items.filter((i) => i.kind === 'task'), pending = tasks.filter((i) => !i.done);
   const events = items.filter((i) => i.kind === 'event').slice().sort((a,b)=>(a.time || '').localeCompare(b.time || ''));
@@ -194,29 +197,44 @@ function dashboard(d, oz) {
    <button class="overview-tile card" data-a="sectionToday" data-v="gym">${icon('gym')}<small>Gym</small><b>${esc(workout.title)}</b><span>${workout.items.length ? `${workout.items.filter(i=>gymDone.includes(i.name)).length}/${workout.items.length} exercises` : esc(workout.phase)}</span></button>
    <button class="overview-tile card" data-a="go" data-v="travel">${icon('travel')}<small>${trips.length ? 'On a trip' : 'Next trip'}</small><b>${esc(trips[0]?.name||upcoming?.name||'Nothing planned')}</b><span>${upcoming&&!trips.length ? L.tripCountdown(upcoming,d).label : trips.length ? L.tripCountdown(trips[0],d).label : '+ Plan a trip'}</span></button>
   </div>
+  <button class="sleep-quick card calorie-shortcut" data-a="sectionToday" data-v="calories"><span class="sleep-quick-icon">${icon('calories')}</span><span><b>Calories</b><small>${number(L.calorieTotal(of('calorie'),d))} kcal today</small></span><span class="sleep-quick-action">›</span></button>
   <button class="sleep-quick card" data-a="sectionToday" data-v="sleep"><span class="sleep-quick-icon">${icon('sleep')}</span><span><b>Sleep</b><small>${sleepSummary(dayRec(d))||'Log last night’s sleep'}</small></span><span class="sleep-quick-action">›</span></button>
   <button class="sections-link" data-a="sections">${icon('sections')} All sections <span>›</span></button>
   </section>`;
 }
-V.today = () => {
+function heroView(){
   const d = today(), oz = waterToday(), progress = Math.min(1,oz/Math.max(1,S.waterGoal));
   const sameDay=ui.lakeDay===d, previous=sameDay?(ui.lake??progress):progress;
   const motion=canoeMotion({progress,previous,ounces:oz,previousOunces:ui.lakeOunces??oz,sameDay});
   // A fresh launch/day starts quietly; only a new entry reacts.
   ui.lake=progress;ui.lakeDay=d;ui.lakeOunces=oz;
   const canoe={...motion,night:canoeResting(now()),phase:Date.now()/1000};
-  const parts = SECTIONS.filter(([k])=>!['settings','sleep'].includes(k)).map(([k,e,t]) => { ui.day = ui.days[k] || null; return `<section class="part" id="s-${k}" data-sec="${k}"><header class="section-title">${icon(k)}<h2>${t}</h2>${k==='travel'?'<button class="trip-add" data-a="addTrip" aria-label="Add trip">+</button>':'<button class="section-up" data-a="go" data-v="today" aria-label="Back to home">↑</button>'}</header>${V[k]()}</section>`; }).join('');
-  ui.day = ui.days.sleep || null;
-  const sleep = V.sleep();
-  ui.day = null;
-  return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>
-<div class="stack home-stack">
+  return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>`;
+}
+V.today = () => {
+  const d=today(),oz=waterToday();
+  return `<div class="stack home-stack">
 <button id="weigh-reminder" class="weigh-reminder" data-a="go" data-v="gym" ${L.weighInDue(R,now())?'':'hidden'}><span class="weigh-reminder-dot" aria-hidden="true">!</span><span><b>Monday weigh-in</b><small>Time to log your morning weight</small></span><span aria-hidden="true">›</span></button>
 ${dashboard(d,oz)}
 ${now().getMonth() === 0 && lastYearReady() ? `<button class="tile plum wide" data-a="wrapped" data-y="${now().getFullYear()-1}"><b>Your ${now().getFullYear()-1} Wrapped is ready ✨</b><small>Tap to reveal</small></button>` : ''}
 ${overdue().length ? `<button class="tile wide" data-a="roll">Move ${overdue().length} unfinished task(s) to today</button>` : ''}
-${parts}<section class="part" id="s-sleep" data-sec="sleep"><details class="sleep-fold" ${ui.sleepOpen?'open':''}><summary class="section-title">${icon('sleep')}<h2>Sleep</h2><span class="settings-chevron" aria-hidden="true">⌄</span></summary>${sleep}</details></section><section class="part" id="s-settings" data-sec="settings"><details class="settings-fold" ${ui.settingsOpen?'open':''}><summary class="section-title">${icon('settings')}<h2>Settings</h2><span class="settings-chevron">⌄</span></summary>${V.settings()}</details></section></div>`;
+</div>`;
 };
+function pageTabs(){
+  const i=pageIds.indexOf(ui.view);
+  return `<div class="page-nav-wrap" aria-label="Section navigation">
+  <div class="page-tab-strip" id="section-tabs" role="group" aria-label="Sections">${PAGE_TABS.map(([k,,name])=>`<button class="page-tab" data-a="go" data-v="${k}" aria-pressed="${ui.view===k}" ${ui.view===k?'aria-current="page"':''}>${icon(k)}<span>${name}</span></button>`).join('')}</div>
+  <button class="page-nav-next" data-a="shiftSection" data-v="1" aria-label="Next section" ${i===pageIds.length-1?'disabled':''}>›</button></div>`;
+}
+function shell(){
+  if(ui.view==='wrapped')return V.wrapped();
+  const [id,,title]=PAGE_TABS.find(([key])=>key===ui.view)||PAGE_TABS[0];
+  ui.day=ui.days[id]||null;
+  const panel=V[id]();
+  ui.day=null;
+  const heading=id==='today'?'':`<header class="section-title">${icon(id)}<h2>${title}</h2>${id==='travel'?'<button class="trip-add" data-a="addTrip" aria-label="Add trip">+</button>':''}</header>`;
+  return `${heroView()}${pageTabs()}<section class="part horizon-page ${ui.pageMotion?'enter-'+ui.pageMotion:''}" id="section-content" data-sec="${id}" aria-label="${title}">${heading}${panel}</section>`;
+}
 const tripDates = t => {
   const fmt={month:'short',day:'numeric',year:'numeric'};
   return nice(t.start,fmt)+(t.end&&t.end!==t.start?' – '+nice(t.end,fmt):'');
@@ -308,7 +326,7 @@ V.plan = () => {
   const items = itemsOn(d).filter(i=>i.kind==='event'), coaches=coachesOn(d), trips=tripsOn(d);
   const scheduled=[...items.map(i=>({time:i.time||'',html:eventRow(i)})),...coaches.map(c=>({time:c.time||'',html:coachEventRow(c)}))].sort((a,b)=>a.time.localeCompare(b.time));
   return `${head(nice(d, { month: 'long', year: 'numeric' }), 'today')}<div class="stack">
-<div class="pager"><button data-a="step" data-v="-1" aria-label="Previous">‹</button><button data-a="calMode">${month ? 'Week view' : 'Month view'}</button><button data-a="jumpToday">Today</button><button data-a="step" data-v="1" aria-label="Next">›</button></div>
+<div class="calendar-month-label">${nice(d,{month:'long',year:'numeric'})}</div><div class="pager"><button data-a="step" data-v="-1" aria-label="Previous">‹</button><button data-a="calMode">${month ? 'Week view' : 'Month view'}</button><button data-a="jumpToday">Today</button><button data-a="step" data-v="1" aria-label="Next">›</button></div>
 <div class="cal">${'MTWTFSS'.split('').map((c) => `<small>${c}</small>`).join('')}${cells.map((c) => `<button data-a="pick" data-v="${c}" aria-label="${nice(c)}" class="${c === d ? 'sel' : ''} ${month && c.slice(0, 7) !== d.slice(0, 7) ? 'dim' : ''}">${+c.slice(8)}${itemsOn(c).some(i=>i.kind==='event') || tripsOn(c).length || coachesOn(c).length ? '<i></i>' : ''}</button>`).join('')}</div>
 <section class="card"><div class="title"><span>${nice(d)}</span></div>${trips.map(tripRow).join('')}${scheduled.map(x=>x.html).join('') || (trips.length ? '' : empty('A free day.'))}</section>
 <button class="primary" data-a="addEvent">+ Event</button>
@@ -405,6 +423,15 @@ ${cats.length ? `<section class="card">${cats.map(([c, v]) => `<div class="meter
 <section class="card">${list.map((x) => row(esc(x.category) + (x.note ? ` · ${esc(x.note)}` : ''), `${x.kind === 'income' ? '+' : '−'}${usd(x.amount)} · ${nice(x.date)}`, 'editMoney', x.id)).join('') || empty('Nothing recorded this month.')}</section></div>`;
 };
 
+// Calories are manual food entries, with no imposed target or nutrition estimates.
+V.calories = () => {
+  const d=ui.day||today(),list=of('calorie').filter(c=>c.date===d).sort(newest),total=L.calorieTotal(list,d);
+  return `<div class="stack">
+  <div class="pager"><button data-a="day" data-v="-1" aria-label="Previous day">‹</button><b>${d===today()?'Today · ':''}${nice(d,{month:'short',day:'numeric'})}</b><button data-a="day" data-v="1" aria-label="Next day" ${d>=today()?'disabled':''}>›</button></div>
+  <section class="card calorie-total"><div class="fitness-heading"><span>${d===today()?'Today’s intake':'Daily intake'}</span><small>${list.length} ${list.length===1?'entry':'entries'}</small></div><div class="calorie-readout"><strong>${number(total)}</strong><span> kcal</span></div><div class="calorie-meal-totals">${L.CALORIE_MEALS.filter(meal=>list.some(c=>c.meal===meal)).map(meal=>`<span>${meal}<b>${number(list.filter(c=>c.meal===meal).reduce((n,c)=>n+c.calories,0))}</b></span>`).join('')}</div></section>
+  <section class="card calorie-add"><div class="fitness-heading"><span>Log food</span></div><div class="calorie-meal-buttons">${L.CALORIE_MEALS.slice(0,4).map(meal=>`<button data-a="addCalorie" data-meal="${meal}">${meal}</button>`).join('')}</div><button class="primary" data-a="addCalorie">+ Add food</button></section>
+  <section class="card"><div class="title"><span>Food log</span></div>${list.map(c=>row(`<b>${esc(c.name)}</b><br><small>${esc(c.meal)} · ${clock(c.time)}</small>`,`${number(c.calories)} kcal`,'editCalorie',c.id)).join('')||empty('No food logged for this day.')}</section></div>`;
+};
 // Sleep is stored on the wake-up date, using the existing daily record.
 function sleepForm(date, inSheet=false){
   const r=dayRec(date), hasScore=L.validSleepScore(r.sleep), hasTime=L.validSleepMinutes(r.sleepMinutes), minutes=hasTime?r.sleepMinutes:480;
@@ -449,6 +476,7 @@ const F = (label, name, type = 'text', opts) => ({ label, name, type, opts });
 const lines = (list) => (list || []).map((x) => x.t).join('\n');
 const toList = (text, old = []) => text.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ t, done: !!old.find((o) => o.t === t)?.done }));
 const FORMS = {
+  calorie: {title:'Food entry',fields:[F('Food or meal','name'),F('Meal','meal','select',L.CALORIE_MEALS),F('Calories (kcal)','calories','integer'),F('Date','date','date'),F('Time','time','time')],fix:v=>({...v,name:String(v.name??'').trim(),calories:Number(v.calories)})},
   water: { title: 'Water', fields: [F('Ounces', 'oz', 'number'), F('Date', 'date', 'date'), F('Time', 'time', 'time')], fix: (v) => ({ ...v, oz: +v.oz }) },
   poop: { title: 'Log entry', fields: [F('Place', 'place'), F('Date', 'date', 'date'), F('Time', 'time', 'time'),F('NS','notSolid','checkbox')], fix: (v) => ({ ...v, notSolid:v.notSolid==='yes', place: L.cleanPlace(v.place), ts: new Date(`${v.date}T${v.time}`).toISOString() }) },
   event: { title: 'Calendar event', fields: [F('Title', 'title'), F('Date', 'date', 'date'), F('Time (optional)', 'time', 'time?'),F('End date (optional)','end','date?'),F('Repeat every year','repeat','select',['no','yes'])],fix:(v,o)=>{const {repeat,...r}=v;return {...r,kind:'event',priority:false,done:false,repeatYearly:repeat==='yes',end:repeat==='yes'||v.end<v.date?'':v.end};},show:o=>({...o,repeat:o.repeatYearly?'yes':'no'}) },
@@ -466,6 +494,7 @@ function edit(type, rec) {
   drawSheet();
 }
 function control(f, v = '') {
+  if(f.type==='integer')return `<input type="number" name="${f.name}" inputmode="numeric" min="0" step="1" value="${esc(v)}" required>`;
   if(f.type==='checkbox')return `<input type="checkbox" name="${f.name}" value="yes" ${v===true?'checked':''}>`;
   if (f.type === 'select') return `<select name="${f.name}">${f.opts.map((o) => `<option value="${o}" ${o === v ? 'selected' : ''}>${f.name==='kind'&&['expense','income'].includes(o)?o[0].toUpperCase()+o.slice(1):o || 'Not set'}</option>`).join('')}</select>`;
   if (f.type === 'area') return `<textarea name="${f.name}" rows="3">${esc(v)}</textarea>`;
@@ -480,7 +509,7 @@ function drawSheet() {
   if (s.type === 'sections') el.innerHTML = `<div class="panel"><div class="sheet-heading"><h2>All sections</h2><button class="icon-close" data-a="close" aria-label="Close">×</button></div>${sectionMenu()}</div>`;
   else if (s.type === 'quick') el.innerHTML = `<div class="panel"><h2>Quick add</h2><form class="inline" data-f="quick"><input name="text" aria-label="Quick add" placeholder="Gym Friday at 5" autocomplete="off" required><button>Next</button></form>
 ${s.parsed ? `<div class="card"><p>${esc(describe(s.parsed))}</p><button class="primary" data-a="confirm">Save</button></div>` : '<p class="note">Try “water 16”, “Dentist tomorrow 1:30pm” or “task buy milk”. Use task for checklist entries.</p>'}
-<div class="quick-menu">${[['addEvent','plan','Event'],['addTask','plan','Task'],['addWater','water','Water'],['addPoop','logs','Log'],['addMoney','money','Money'],['addTrip','travel','Trip'],['addCoach','coaching','Coaching'],['addSleep','sleep','Sleep']].map(([a,k,t])=>`<button data-a="${a}">${icon(k)}${t}</button>`).join('')}</div>${close}</div>`;
+<div class="quick-menu">${[['addEvent','plan','Event'],['addTask','plan','Task'],['addWater','water','Water'],['addPoop','logs','Log'],['addMoney','money','Money'],['addTrip','travel','Trip'],['addCoach','coaching','Coaching'],['addSleep','sleep','Sleep'],['addCalorie','calories','Calories']].map(([a,k,t])=>`<button data-a="${a}">${icon(k)}${t}</button>`).join('')}</div>${close}</div>`;
   else if(s.type==='sleep')el.innerHTML=`<div class="panel"><h2>Sleep</h2>${sleepForm(s.date,true)}${close}</div>`;
   else if (s.type === 'setup') el.innerHTML = `<form class="panel column" data-f="settings"><h2>Welcome to Horizon</h2><p class="note">These stay on this iPhone. You can change them later. Your data is erased if you delete the app, so export backups in Settings.</p>${settingsFields()}<button class="primary">Start</button></form>`;
   else if(s.type==='weightGoals')el.innerHTML=`<form class="panel column" data-f="weightGoals"><h2>Weight goals</h2>${field('Starting weight (lb)','startLb',S.startLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Target weight (lb)','goalLb',S.goalLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Starting date','startDate',S.startDate||today(),'type="date"')}<button class="primary">Save goals</button>${close}</form>`;
@@ -496,12 +525,15 @@ const describe = (p) => p.type === 'water' ? `Log ${p.oz} oz of water now` : p.t
 
 /* ---------- actions ---------- */
 function go(view) {
-  const onHome = view === 'today' || SECTIONS.some((x) => x[0] === view);
-  const was = ui.view;
-  ui.view = onHome ? 'today' : view;
-  if (was !== ui.view || !onHome) render();
-  if (!onHome || view === 'today') scrollTo({ top: 0, behavior: 'smooth' });
-  else { if(view==='settings'||view==='sleep'){ui[view+'Open']=true;const fold=$('#s-'+view+' details');if(fold)fold.open=true;} $('#s-' + view).scrollIntoView({ behavior: was === 'today' ? 'smooth' : 'auto' }); }
+  if(view!=='wrapped'&&!pageIds.includes(view))return;
+  const was=ui.view, previous=pageIds.indexOf(was), next=pageIds.indexOf(view);
+  ui.pageMotion=previous>=0&&next>=0&&next!==previous?(next>previous?'forward':'backward'):null;
+  ui.view=view;render();
+  if(was!==view)scrollTo({top:0,behavior:'auto'});
+}
+function shiftSection(n){
+  const next=L.adjacentSection(pageIds,ui.view,n);
+  if(next)go(next);
 }
 const setDay = (b, d) => { ui.days[b.closest('[data-sec]').dataset.sec] = d; render(); };
 const toggle = async (id, key, i) => { const r = structuredClone(byId(id)); r[key][i].done = !r[key][i].done; await save(r); render(); };
@@ -518,8 +550,9 @@ function toggleGym(date,name){
 }
 const A = {
   go: (b) => go(b.dataset.v),
-  sectionToday: (b) => { ui.days[b.dataset.v] = null; render(); go(b.dataset.v); },
-  openToday: () => { ui.days.plan = null; render(); go('plan'); },
+  shiftSection: b=>shiftSection(Number(b.dataset.v)),
+  sectionToday: (b) => { ui.days[b.dataset.v] = null; go(b.dataset.v); },
+  openToday: () => { ui.days.plan = null; go('plan'); },
   sections: () => { ui.sheet = {type:'sections'}; drawSheet(); },
   sectionGo: (b) => { ui.sheet=null; drawSheet(); go(b.dataset.v); },
   wrapped: (b) => { if(+b.dataset.y<L.FIRST_WRAPPED_YEAR)return; ui.year = +b.dataset.y; ui.wrapStep=0; go('wrapped'); },
@@ -575,10 +608,11 @@ const A = {
   replace: () => { if(ui.sheet?.data?.purpose==='birthday-setup')return; if (confirm('Replace everything on this iPhone with the backup?')) restore(true); },
   erase: async () => { if (confirm('Erase all Horizon data on this iPhone? This cannot be undone.') && confirm('Are you sure? Export a backup first if unsure.')) { await db.replaceAll([], DEFAULTS); location.reload(); } },
 };
-for (const [a, type] of [['Water', 'water'], ['Poop', 'poop'], ['Goal', 'goal'], ['Weight', 'weight'], ['Workout', 'workout'], ['Coach', 'coach'], ['Money', 'money'], ['Trip', 'trip']]) {
+for (const [a, type] of [['Water', 'water'], ['Poop', 'poop'], ['Goal', 'goal'], ['Weight', 'weight'], ['Workout', 'workout'], ['Coach', 'coach'], ['Money', 'money'], ['Trip', 'trip'], ['Calorie','calorie']]) {
   A['add' + a] = () => edit(type);
   A['edit' + a] = (b) => edit(type, byId(b.dataset.id));
 }
+A.addCalorie=b=>edit('calorie',{type:'calorie',name:'',meal:L.CALORIE_MEALS.includes(b?.dataset?.meal)?b.dataset.meal:'Other',date:ui.view==='calories'?(ui.days.calories||today()):today(),time:L.timeKey(now()),calories:''});
 A.addPoop=()=>edit('poop',{date:ui.day||today(),time:L.timeKey(now()),notSolid:ui.logNotSolid});
 A.addCoach=()=>edit('coach',{type:'coach',team:ui.coachTeam==='All'?'':ui.coachTeam,kind:'Practice',date:ui.day||today(),time:'',drills:[]});
 async function restore(replace) {
@@ -588,7 +622,7 @@ async function restore(replace) {
   const settings = {...(replace ? {...DEFAULTS,...data.settings}:S),manualCalendarReady:true};
   const records=L.manualCalendarRecords(base,HOLIDAY_EVENTS,today(),replace&&!data.settings?.manualCalendarReady);
   try { await db.replaceAll(records, settings); } catch { return toast('Restore failed. Nothing changed.'); }
-  R = records; S = settings; ui.sheet = null; drawSheet(); render(); toast(data.purpose==='birthday-setup'?'Birthdays added':'Backup restored');
+  R = records; S = settings; pageDrafts.clear(); submitted=''; ui.sheet = null; drawSheet(); render(true); toast(data.purpose==='birthday-setup'?'Birthdays added':'Backup restored');
 }
 
 const SUBMIT = {
@@ -627,7 +661,7 @@ const SUBMIT = {
     await save({...old,id:'steps-'+date,type:'steps',date,count:old?.count??null,goal});ui.sheet=null;drawSheet();render();toast('Step goal saved');
   },
   quick: (v) => { const p = L.parseQuick(v.text, now()); if (!p) return toast('Could not read that. Use the full form.'); ui.sheet.parsed = p; drawSheet(); $('#sheet input').value = v.text; },
-  record: async (v) => { const { type, rec } = ui.sheet, def = FORMS[type]; if(type==='coach'&&(!['U11 Premier','U13 Premier'].includes(v.team)||!['Practice','Game','Match'].includes(v.kind)))return toast('Choose one team and a session type'); const val = def.fix ? def.fix(v, rec) : v; let base = rec.id ? rec : { type:rec.type||type }; if(type==='weight'){if(!Number.isFinite(val.lb)||val.lb<=0||val.lb>1500||val.date>today())return toast('Enter a valid past or current weigh-in');const other=of('weight').find(w=>w.date===val.date&&w.id!==rec.id);if(rec.id&&other)return toast('A weigh-in already exists for this date');if(other)base=other;} await save({ ...base, ...val }); if(type==='poop'&&!rec.id)ui.logNotSolid=false; ui.sheet = null; if (type === 'trip') { ui.days.plan = val.start; } drawSheet(); render(); if (type === 'trip') go('travel'); toast('Saved'); },
+  record: async (v) => { const { type, rec } = ui.sheet, def = FORMS[type]; if(type==='coach'&&(!['U11 Premier','U13 Premier'].includes(v.team)||!['Practice','Game','Match'].includes(v.kind)))return toast('Choose one team and a session type'); const val = def.fix ? def.fix(v, rec) : v; let base = rec.id ? rec : { type:rec.type||type }; if(type==='calorie'&&(v.calories===''||!L.validCalorieRecord(val)||val.date>today()))return toast('Enter a food name, valid date, time and whole calorie amount'); if(type==='weight'){if(!Number.isFinite(val.lb)||val.lb<=0||val.lb>1500||val.date>today())return toast('Enter a valid past or current weigh-in');const other=of('weight').find(w=>w.date===val.date&&w.id!==rec.id);if(rec.id&&other)return toast('A weigh-in already exists for this date');if(other)base=other;} await save({ ...base, ...val }); if(type==='poop'&&!rec.id)ui.logNotSolid=false; ui.sheet = null; if (type === 'trip') { ui.days.plan = val.start; } drawSheet(); render(); if (type === 'trip') go('travel'); toast('Saved'); },
   rename: async (v) => { const to = L.cleanPlace(v.to); if (!to) return; for (const e of of('poop').filter((x) => x.place.toLowerCase() === v.from.toLowerCase())) await save({ ...e, place: to }); await setS({ places: S.places.map((p) => (p === v.from ? to : p)) }); ui.sheet = null; drawSheet(); render(); toast('Renamed'); },
   settings: async (v) => {
     const opt = (x) => (x === '' ? null : +x);
@@ -641,40 +675,66 @@ const SUBMIT = {
 const fieldKey = (el) => `${el.form?.dataset.f}|${el.form?.dataset.d}|${el.name}`;
 const fields = () => [...document.querySelectorAll('#view form input, #view form textarea')];
 let submitted = '';
+const pageDrafts=new Map();
 function updateSleepSlider(el){
   const label=L.sleepDuration(Number(el.value));
   el.setAttribute('aria-valuetext',label);
   const output=el.form?.querySelector('.sleep-duration-value');
   if(output)output.textContent=label;
 }
-function render() {
-  const settingsFold=document.querySelectorAll('.settings-fold')[0];if(settingsFold)ui.settingsOpen=settingsFold.open;
-  const sleepFold=document.querySelectorAll('.sleep-fold')[0];if(sleepFold)ui.sleepOpen=sleepFold.open;
+function render(discardDrafts=false) {
   const folds=[...document.querySelectorAll('details[data-trip-fold]')];
   if(folds.length)ui.openTrips=new Set(folds.filter(f=>f.open).map(f=>f.dataset.tripFold));
-  const drafts = new Map(fields().filter((el) => el.value !== el.defaultValue && el.form.dataset.f !== submitted).map((el) => [fieldKey(el), el.value]));
-  submitted = '';
-  $('#view').innerHTML = V[ui.view]();
+  const oldTabs=$('#section-tabs'), oldLeft=oldTabs?.scrollLeft||0;
+  if(submitted)for(const key of pageDrafts.keys())if(key.startsWith(submitted+'|'))pageDrafts.delete(key);
+  if(!discardDrafts)for(const el of fields()){
+    const key=fieldKey(el);
+    if(el.form.dataset.f===submitted){pageDrafts.delete(key);continue;}
+    if(el.value!==el.defaultValue)pageDrafts.set(key,el.value);else pageDrafts.delete(key);
+  }
+  submitted='';
+  const changing=ui.pageMotion;
+  $('#view').innerHTML=shell();ui.pageMotion=null;
   syncAtmosphere();
-  fields().forEach((el) => { if (drafts.has(fieldKey(el))) el.value = drafts.get(fieldKey(el)); if(el.hasAttribute?.('data-sleep-slider'))updateSleepSlider(el); });
-  spy();
+  fields().forEach(el=>{const k=fieldKey(el);if(pageDrafts.has(k))el.value=pageDrafts.get(k);if(el.hasAttribute?.('data-sleep-slider'))updateSleepSlider(el);});
+  const tabs=$('#section-tabs');
+  if(tabs){
+    tabs.scrollLeft=oldLeft;
+    const active=tabs.querySelector?.('[aria-current="page"]');
+    if(active&&(changing||active.offsetLeft<tabs.scrollLeft||active.offsetLeft+active.offsetWidth>tabs.scrollLeft+tabs.clientWidth)){
+      tabs.scrollLeft=active.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
+    }
+  }
+  syncPageFooter();
 }
-function spy() {
-  let on = ui.view === 'wrapped' ? 'logs' : 'today';
-  if (ui.view === 'today') for (const p of document.querySelectorAll('.part')) if (p.getBoundingClientRect().top < innerHeight * 0.4) on = p.dataset.sec;
-  document.querySelectorAll('nav [data-v]').forEach((b) => {
-    const active = b.dataset.v === on;
-    if (active && !b.classList.contains('active')) b.parentElement.scrollTo({ left: b.offsetLeft - b.parentElement.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
-    b.classList.toggle('active', active);
-    if (active) b.setAttribute('aria-current','location'); else b.removeAttribute('aria-current');
-  });
+function syncPageFooter(){
+  const footer=$('#section-footer'),i=pageIds.indexOf(ui.view);
+  if(footer)footer.hidden=i<0;
+  const label=$('#section-caption');
+  if(label)label.textContent=i<0?'':PAGE_TABS[i][2];
+  const prev=$('#prev-section'),next=$('#next-section');
+  if(prev)prev.disabled=i<=0;
+  if(next)next.disabled=i<0||i>=pageIds.length-1;
 }
-addEventListener('scroll', spy, { passive: true });
+// Like Logs, use a horizontal gesture on the active page, never on form inputs,
+// the horizontal tab strip, or the Wrapped story. Vertical scrolling stays native.
+let sectionSwipe=null,suppressSectionClickUntil=0;
+document.addEventListener('pointerdown',e=>{
+  if(ui.sheet||ui.view==='wrapped'||!e.isPrimary||e.button!==0||!e.target.closest('#section-content')||e.target.closest('input,select,textarea,[contenteditable]')){sectionSwipe=null;return;}
+  sectionSwipe={id:e.pointerId,x:e.clientX,y:e.clientY};
+},{passive:true});
+document.addEventListener('pointerup',e=>{
+  if(!sectionSwipe||sectionSwipe.id!==e.pointerId)return;
+  const dx=e.clientX-sectionSwipe.x,dy=e.clientY-sectionSwipe.y;sectionSwipe=null;
+  const dir=L.sectionSwipeDirection(dx,dy);
+  if(dir&&L.adjacentSection(pageIds,ui.view,dir)){suppressSectionClickUntil=Date.now()+350;shiftSection(dir);}
+},{passive:true});
+document.addEventListener('pointercancel',()=>sectionSwipe=null,{passive:true});
 let storyTouch = null;
 document.addEventListener('touchstart', e=>{if(e.target.closest('#recap-stage')&&e.touches.length===1) storyTouch=[e.touches[0].clientX,e.touches[0].clientY];}, {passive:true});
 document.addEventListener('touchend',e=>{if(!storyTouch)return;const t=e.changedTouches[0],dx=t.clientX-storyTouch[0],dy=t.clientY-storyTouch[1];storyTouch=null;if(ui.view==='wrapped'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)A.wrapStep({dataset:{v:dx<0?'1':'-1'}});},{passive:true});
 document.addEventListener('touchcancel',()=>{storyTouch=null;},{passive:true});
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { ui.day = ui.days[b.closest('[data-sec]')?.dataset.sec] || null; A[b.dataset.a]?.(b); } });
+document.addEventListener('click', (e) => { if(Date.now()<suppressSectionClickUntil&&e.target.closest('#section-content')){e.preventDefault();return;} const b = e.target.closest('[data-a]'); if (b && !b.disabled) { ui.day = ui.days[b.closest('[data-sec]')?.dataset.sec] || null; A[b.dataset.a]?.(b); } });
 document.addEventListener('submit', (e) => { e.preventDefault(); submitted = e.target.dataset.f; SUBMIT[e.target.dataset.f]?.(Object.fromEntries(new FormData(e.target)), e.target); });
 document.addEventListener('input', (e) => { if(e.target.hasAttribute?.('data-sleep-slider'))updateSleepSlider(e.target); if (e.target.id === 'place') { ui.q = e.target.value; $('#chips').innerHTML = chips(); } });
 document.addEventListener('change', async (e) => {
@@ -698,7 +758,6 @@ const refresh = () => { syncAtmosphere(); if (!ui.sheet && !/INPUT|TEXTAREA|SELE
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (shownDay !== today()) refresh(); else syncAtmosphere(); }, 15000);
 
-document.querySelectorAll('nav .tabs [data-v]').forEach(b=>{const label=b.lastChild?.textContent?.trim()||b.textContent.trim();b.innerHTML=icon(b.dataset.v)+'<span class="tab-label">'+esc(label)+'</span>';});
 const menuBtn = document.querySelector('nav [data-a="sections"]');
 if(menuBtn) menuBtn.innerHTML=icon('sections');
 syncAtmosphere();

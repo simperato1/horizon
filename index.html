@@ -17,18 +17,12 @@
 <body>
 <main id="view"></main>
 <div id="toast" role="status" hidden></div>
-<nav><div class="tabs">
-<button data-a="go" data-v="today"><span aria-hidden="true">🏠</span>Home</button>
-<button data-a="go" data-v="water"><span aria-hidden="true">💧</span>Water</button>
-<button data-a="go" data-v="logs"><span aria-hidden="true">🪵</span>Log</button>
-<button data-a="go" data-v="plan"><span aria-hidden="true">📅</span>Calendar</button>
-<button data-a="go" data-v="travel"><span aria-hidden="true">✈️</span>Trips</button>
-<button data-a="go" data-v="gym"><span aria-hidden="true">🏋️</span>Gym</button>
-<button data-a="go" data-v="coaching"><span aria-hidden="true">⚽</span>Coaching</button>
-<button data-a="go" data-v="money"><span aria-hidden="true">💵</span>Money</button>
-<button data-a="go" data-v="sleep"><span aria-hidden="true">🌙</span>Sleep</button>
-<button data-a="go" data-v="settings"><span aria-hidden="true">⚙️</span>Settings</button>
-</div><button data-a="sections" class="dock-menu" aria-label="All sections">▦</button><button data-a="quick" class="plus" aria-label="Quick add">+</button>
+<nav class="section-footer" id="section-footer" aria-label="Section controls">
+<button class="footer-arrow" id="prev-section" data-a="shiftSection" data-v="-1" aria-label="Previous section">‹</button>
+<span id="section-caption">Home</span>
+<button class="footer-arrow" id="next-section" data-a="shiftSection" data-v="1" aria-label="Next section">›</button>
+<button data-a="sections" class="dock-menu" aria-label="All sections">▦</button>
+<button data-a="quick" class="plus" aria-label="Quick add">+</button>
 </nav>
 <div id="sheet" role="dialog" aria-modal="true" hidden></div>
 </body>

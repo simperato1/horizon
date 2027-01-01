@@ -303,7 +303,7 @@ export function weightSummary(records,startLb,goalLb){
   const progress=latest&&start!==null&&goal!==null?start===goal?(latest.lb===goal?1:0):Math.min(1,Math.max(0,(latest.lb-start)/(goal-start))):null;
   return {weights,latest,start,goal,change,remaining,progress};
 }
-export const TYPES = ['poop','water','day','item','goal','weight','workout','gym','steps','coach','money','trip'];
+export const TYPES = ['poop','water','day','item','goal','weight','workout','gym','steps','coach','money','trip','calorie'];
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(fromKey(v).getTime()) && dateKey(fromKey(v))===v;
 const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const isList = (v) => Array.isArray(v) && v.every((x) => x && typeof x.t === 'string');
@@ -321,6 +321,7 @@ const OK = {
   steps: (r) => isDate(r.date) && (r.count===null||validStepCount(r.count)) && (r.goal===undefined||validStepGoal(r.goal)),
   coach: (r) => isDate(r.date) && isList(r.drills),
   money: (r) => num(r.amount) && isDate(r.date) && ['income','expense'].includes(r.kind),
+  calorie: (r) => validCalorieRecord(r),
   trip: (r) => str(r.name) && isDate(r.start) && isList(r.packing),
 };
 export function checkBackup(data) {
@@ -354,4 +355,20 @@ export const validSleepMinutes = n => Number.isInteger(n)&&n>=0&&n<=1440;
 export const validSleepDate = (date,today) => isDate(date)&&date<=today;
 export function sleepDuration(minutes){
   return Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
+}
+
+// Horizontal navigation and neutral manual food totals.
+export function adjacentSection(ids,current,direction){
+  const i=ids.indexOf(current);
+  return i>=0&&(direction===-1||direction===1)?ids[i+direction]??null:null;
+}
+export function sectionSwipeDirection(dx,dy){
+  return Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4?(dx<0?1:-1):0;
+}
+export const CALORIE_MEALS=['Breakfast','Lunch','Dinner','Snack','Other'];
+export function validCalorieRecord(r){
+  return !!r&&str(r.name)&&!!r.name.trim()&&CALORIE_MEALS.includes(r.meal)&&Number.isSafeInteger(r.calories)&&r.calories>=0&&isDate(r.date)&&isTime(r.time);
+}
+export function calorieTotal(records,date){
+  return records.filter(r=>r.type==='calorie'&&r.date===date&&validCalorieRecord(r)).reduce((n,r)=>n+r.calories,0);
 }
