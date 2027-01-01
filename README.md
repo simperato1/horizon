@@ -1,6 +1,6 @@
 # Horizon
 
-Version 14 - separate trip controls, team-specific game and practice forms, and capitalized money labels (offline cache horizon-v17).
+Version 17 - Sleep logging and quick hub shortcut (offline cache horizon-v20).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 14; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 17; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js and lake-boat.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -82,7 +82,12 @@ Reduced-motion preferences disable movement transitions.
 - Trip countdowns use the device's calendar date and refresh at local midnight
   or when the app resumes; they work offline. Trips still appear in Calendar.
 - Journal has been removed from the home page, tabs and section menu. Old
-  mood, sleep and journal records are preserved in storage and backups.
+  mood and journal records remain hidden and preserved. Existing sleep scores appear in Sleep.
+- Sleep is above Settings, with a quick hub shortcut. Enter a score from 0–100
+  and drag the time-slept slider (0–24 hours, one-minute increments). Logs are
+  assigned to the wake-up date; the date picker and history allow editing.
+  Existing score-only records have no invented duration. Backups include sleep.
+  The top backup reminder was removed; backup controls remain in Settings.
 - Before using a quick location or typing a location, toggle NS if
   applicable. The option resets after a successful log. It is also available
   when adding a missed entry or editing an individual log. Existing logs without

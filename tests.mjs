@@ -202,7 +202,7 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     source+='\nexport {V,A,ui,R,S,render,SUBMIT,syncAtmosphere};';
     const mod=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     const view=()=>el('#view').innerHTML;
-    assert.equal((view().match(/class="part"/g)||[]).length,8);
+    assert.equal((view().match(/class="part"/g)||[]).length,9);
     assert.match(view(),/Today.s plan/);
     assert.match(view(),/All sections/);
     assert.match(view(),/Full body A/);
@@ -213,6 +213,28 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').journal,'Prior sample entry');
     assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').sleep,72);
     assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').mood,'Okay');
+    assert.match(view(),/sleep-quick/);
+    assert.match(view(),/72\/100/);
+    assert.doesNotMatch(view(),/Back up your data to Files/);
+    assert.ok(view().indexOf('id="s-sleep"')<view().indexOf('id="s-settings"'));
+    mod.A.addSleep();
+    assert.match(el('#sheet').innerHTML,/name="score"[^>]*value="72"/);
+    assert.match(el('#sheet').innerHTML,/type="range"/);
+    await mod.SUBMIT.sleep({score:'83',minutes:'455'},{dataset:{d:'2027-01-04'}});
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').sleep,83);
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').sleepMinutes,455);
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-04').journal,'Prior sample entry');
+    assert.match(view(),/83\/100 · 7h 35m/);
+    mod.A.editSleep({dataset:{id:'2027-01-04'}});
+    await mod.SUBMIT.sleep({score:'88',minutes:'480'},{dataset:{d:'2027-01-04'}});
+    assert.equal(mod.R.filter(r=>r.type==='day'&&r.date==='2027-01-04').length,1);
+    assert.match(mod.V.sleep(),/88\/100 · 8h 00m/);
+    await mod.SUBMIT.sleep({score:'70',minutes:'390'},{dataset:{d:'2027-01-03'}});
+    assert.match(mod.V.sleep(),/70\/100 · 6h 30m/);
+    await mod.SUBMIT.sleep({score:'101',minutes:'390'},{dataset:{d:'2027-01-03'}});
+    assert.equal(mod.R.find(r=>r.id==='day-2027-01-03').sleep,70);
+    await mod.SUBMIT.sleep({score:'70',minutes:'390'},{dataset:{d:'2027-01-05'}});
+    assert.equal(mod.R.some(r=>r.id==='day-2027-01-05'),false);
     mod.A.addTrip();
     await mod.SUBMIT.record({name:'Weekend away',start:'2027-01-16',end:'2027-01-18'});
     assert.match(mod.V.travel(),/Weekend away/);
@@ -265,7 +287,7 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1); // historical logging must ask first
     assert.match(el('#sheet').innerHTML,/value="2027-01-03"/);
     await mod.SUBMIT.record({date:'2027-01-03',time:'12:00',oz:'32'});
-    assert.equal(mod.R.find(r=>r.date==='2027-01-03').oz,32);
+    assert.equal(mod.R.find(r=>r.type==='water'&&r.date==='2027-01-03').oz,32);
     mod.A.toggleNotSolid();
     assert.equal(mod.ui.logNotSolid,true);
     assert.equal((view().match(/data-a="toggleNotSolid"[^>]*aria-pressed="true"/g)||[]).length,2);
@@ -370,7 +392,7 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.doesNotMatch(el('#sheet').innerHTML,/Journal/);
     assert.match(el('#sheet').innerHTML,/All sections/);
     mod.A.sectionGo({dataset:{v:'today'}});
-    assert.equal((view().match(/class="part"/g)||[]).length,8);
+    assert.equal((view().match(/class="part"/g)||[]).length,9);
   } finally{
     for(const [key,desc] of changes)if(desc)Object.defineProperty(globalThis,key,desc);else delete globalThis[key];
   }
@@ -415,7 +437,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v19');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v20');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -426,7 +448,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -459,4 +481,21 @@ test('Monday morning weigh-in reminder clears after a valid entry and returns ne
  assert.equal(L.weighInDue([],new Date(2027,0,4,12)),false);
  assert.equal(L.weighInDue([],new Date(2027,0,5,8)),false);
  assert.equal(L.weighInDue([weight],new Date(2027,0,11,8)),true);
+});
+
+test('sleep values and old/new backups remain compatible',()=>{
+  assert.equal(L.validSleepScore(0),true);
+  assert.equal(L.validSleepScore(100),true);
+  assert.equal(L.validSleepScore(101),false);
+  assert.equal(L.validSleepMinutes(1440),true);
+  assert.equal(L.validSleepMinutes(1441),false);
+  assert.equal(L.validSleepMinutes(455.5),false);
+  assert.equal(L.sleepDuration(455),'7h 35m');
+  assert.equal(L.validSleepDate('2027-02-30','2027-03-01'),false);
+  const old={id:'day-2027-01-01',type:'day',date:'2027-01-01',sleep:72,journal:'old'};
+  const updated={...old,sleep:85,sleepMinutes:453,updated:1};
+  const backup={app:'horizon',version:1,records:[old,updated]};
+  assert.equal(L.checkBackup(backup),backup);
+  assert.equal(L.mergeRecords([old],[updated])[0].sleepMinutes,453);
+  assert.throws(()=>L.checkBackup({...backup,records:[{...updated,sleepMinutes:-1}]}),/damaged/);
 });

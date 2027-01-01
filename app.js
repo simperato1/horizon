@@ -5,7 +5,7 @@ import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 
-const APP_RELEASE = '16';
+const APP_RELEASE = '17';
 const RECAP_SLIDE_COUNT = 11;
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -65,6 +65,8 @@ function syncAtmosphere(at=now()) {
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const of = (type) => R.filter((r) => r.type === type);
 const byId = (id) => R.find((r) => r.id === id);
+const dayRec = date => byId('day-'+date) || of('day').find(r=>r.date===date) || {id:'day-'+date,type:'day',date};
+const sleepSummary = r => [L.validSleepScore(r.sleep)?r.sleep+'/100':'',L.validSleepMinutes(r.sleepMinutes)?L.sleepDuration(r.sleepMinutes):''].filter(Boolean).join(' · ');
 const nice = (k, o = { weekday: 'short', month: 'short', day: 'numeric' }) => (k ? L.fromKey(k).toLocaleDateString('en-US', o) : '');
 const clock = (t) => (t ? L.fromKey('2027-01-01', t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '');
 const usd = (c) => (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
@@ -138,7 +140,7 @@ const taskRow = (i) => `<div class="item"><button class="tick${i.done ? ' on' : 
 
 /* ---------- screens ---------- */
 const V = {};
-const SECTIONS = [['water','💧','Water'],['logs','🪵','Log'],['plan','📅','Calendar'],['travel','✈️','Trips'],['gym','🏋️','Gym'],['coaching','⚽','Coaching'],['money','💵','Money'],['settings','⚙️','Settings']];
+const SECTIONS = [['water','💧','Water'],['logs','🪵','Log'],['plan','📅','Calendar'],['travel','✈️','Trips'],['gym','🏋️','Gym'],['coaching','⚽','Coaching'],['money','💵','Money'],['sleep','🌙','Sleep'],['settings','⚙️','Settings']];
 const waterToday = () => of('water').filter((w) => w.date === today()).reduce((s, w) => s + w.oz, 0);
 const ICONS = {
  today:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
@@ -148,6 +150,7 @@ const ICONS = {
  gym:'<path d="M6 7v10m12-10v10M3 10v4m18-4v4M6 12h12"/>',
  coaching:'<circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.5 4.5h-5L8 11l4-3Zm0 0V3m4 8 5-1m-6.5 5.5 3 4m-8-4-3 4M8 11 3 10"/>',
  money:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.1M18 15h.1"/>',
+ sleep:'<path d="M20.5 15A9 9 0 0 1 9 3.5a9 9 0 1 0 11.5 11.5Z"/><path d="M17 3v4m-2-2h4"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="8"/>',
  sections:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
 };
@@ -173,6 +176,8 @@ function dashboard(d, oz) {
    <div class="quick-divider"></div>
    <div class="dash-title"><span>${icon('logs')} <b>Log</b></span><div class="log-head-controls">${notSolidToggle()}<button class="mini-link" data-a="go" data-v="logs">History ›</button></div></div>
    <div class="quick compact-log">${S.places.map(p=>`<button data-a="poop" data-v="${esc(p)}">${esc(p)}</button>`).join('')}<button data-a="go" data-v="logs">+ Other</button></div>
+   <div class="quick-divider"></div>
+   <button class="sleep-quick" data-a="addSleep"><span class="sleep-quick-icon">${icon('sleep')}</span><span><b>Sleep</b><small>${sleepSummary(dayRec(d))||'Log last night’s sleep'}</small></span><span class="sleep-quick-action">${sleepSummary(dayRec(d))?'Edit':'Log'} ›</span></button>
   </div>
   <div class="card agenda">
    <div class="dash-title"><span>${icon('plan')} <b>Today's plan</b></span><button class="mini-link" data-a="openToday">Calendar ›</button></div>
@@ -204,7 +209,6 @@ V.today = () => {
 ${dashboard(d,oz)}
 ${now().getMonth() === 0 && lastYearReady() ? `<button class="tile plum wide" data-a="wrapped" data-y="${now().getFullYear()-1}"><b>Your ${now().getFullYear()-1} Wrapped is ready ✨</b><small>Tap to reveal</small></button>` : ''}
 ${overdue().length ? `<button class="tile wide" data-a="roll">Move ${overdue().length} unfinished task(s) to today</button>` : ''}
-${(!S.lastBackup || Date.now()-Date.parse(S.lastBackup)>14*864e5)&&R.length>5 ? '<button class="tile wide" data-a="go" data-v="settings">Back up your data to Files</button>' : ''}
 ${parts}<section class="part" id="s-settings" data-sec="settings"><details class="settings-fold" ${ui.settingsOpen?'open':''}><summary class="section-title">${icon('settings')}<h2>Settings</h2><span class="settings-chevron">⌄</span></summary>${V.settings()}</details></section></div>`;
 };
 const tripDates = t => {
@@ -395,6 +399,24 @@ ${cats.length ? `<section class="card">${cats.map(([c, v]) => `<div class="meter
 <section class="card">${list.map((x) => row(esc(x.category) + (x.note ? ` · ${esc(x.note)}` : ''), `${x.kind === 'income' ? '+' : '−'}${usd(x.amount)} · ${nice(x.date)}`, 'editMoney', x.id)).join('') || empty('Nothing recorded this month.')}</section></div>`;
 };
 
+// Sleep is stored on the wake-up date, using the existing daily record.
+function sleepForm(date, inSheet=false){
+  const r=dayRec(date), hasScore=L.validSleepScore(r.sleep), hasTime=L.validSleepMinutes(r.sleepMinutes), minutes=hasTime?r.sleepMinutes:480;
+  return `<form class="column sleep-form" data-f="sleep" data-d="${date}">
+  ${inSheet?`<p class="note">Night ending ${nice(date)}</p>`:''}
+  <div class="sleep-score-line"><label>Sleep score<input name="score" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="0–100" value="${hasScore?r.sleep:''}" required></label><small>out of 100</small></div>
+  <label class="sleep-duration-label"><span>Time slept <output class="sleep-duration-value">${L.sleepDuration(minutes)}</output></span><input name="minutes" data-sleep-slider type="range" min="0" max="1440" step="1" value="${minutes}" aria-valuetext="${L.sleepDuration(minutes)}"></label>
+  <div class="sleep-range-labels"><small>0h</small><small>6h</small><small>12h</small><small>18h</small><small>24h</small></div>
+  <button class="primary">${hasScore&&hasTime?'Update sleep':'Save sleep'}</button></form>`;
+}
+V.sleep = () => {
+  const date=ui.day||today(), r=dayRec(date), past=of('day').filter(x=>L.validSleepScore(x.sleep)||L.validSleepMinutes(x.sleepMinutes)).sort(newest);
+  return `${head('Sleep','today')}<div class="stack">
+  <div class="card sleep-card"><div class="fitness-heading"><span>${date===today()?'Last night’s sleep':'Sleep log'}</span><input class="sleep-date" type="date" data-c="sleepDate" aria-label="Wake-up date" value="${date}" max="${today()}"></div>
+  ${sleepSummary(r)?`<div class="sleep-saved"><span>Logged</span><b>${sleepSummary(r)}</b></div>`:''}
+  ${sleepForm(date)}</div>
+  <section class="card"><div class="title"><span>Sleep history</span></div>${past.slice(0,7).map(x=>row(nice(x.date),sleepSummary(x),'editSleep',x.date)).join('')||empty('Your saved nights will appear here.')}${past.length>7?`<details class="sleep-history"><summary>Earlier nights (${past.length-7})</summary>${past.slice(7).map(x=>row(nice(x.date),sleepSummary(x),'editSleep',x.date)).join('')}</details>`:''}</section></div>`;
+};
 V.settings = () => `${head('Backup + settings', 'today')}<div class="stack">
 <section class="card"><p class="note"><b>Your data lives only on this iPhone.</b> Deleting the app or clearing website data erases it. Export a backup to Files regularly.</p><p class="note">Last backup: ${S.lastBackup ? new Date(S.lastBackup).toLocaleDateString() : 'never'}</p>
 <button class="primary" data-a="export">Export backup</button><label class="file">Restore from a backup<input type="file" accept=".json,application/json" data-c="import"></label></section>
@@ -452,7 +474,8 @@ function drawSheet() {
   if (s.type === 'sections') el.innerHTML = `<div class="panel"><div class="sheet-heading"><h2>All sections</h2><button class="icon-close" data-a="close" aria-label="Close">×</button></div>${sectionMenu()}</div>`;
   else if (s.type === 'quick') el.innerHTML = `<div class="panel"><h2>Quick add</h2><form class="inline" data-f="quick"><input name="text" aria-label="Quick add" placeholder="Gym Friday at 5" autocomplete="off" required><button>Next</button></form>
 ${s.parsed ? `<div class="card"><p>${esc(describe(s.parsed))}</p><button class="primary" data-a="confirm">Save</button></div>` : '<p class="note">Try “water 16”, “Dentist tomorrow 1:30pm” or “task buy milk”. Use task for checklist entries.</p>'}
-<div class="quick-menu">${[['addEvent','plan','Event'],['addTask','plan','Task'],['addWater','water','Water'],['addPoop','logs','Log'],['addMoney','money','Money'],['addTrip','travel','Trip'],['addCoach','coaching','Coaching']].map(([a,k,t])=>`<button data-a="${a}">${icon(k)}${t}</button>`).join('')}</div>${close}</div>`;
+<div class="quick-menu">${[['addEvent','plan','Event'],['addTask','plan','Task'],['addWater','water','Water'],['addPoop','logs','Log'],['addMoney','money','Money'],['addTrip','travel','Trip'],['addCoach','coaching','Coaching'],['addSleep','sleep','Sleep']].map(([a,k,t])=>`<button data-a="${a}">${icon(k)}${t}</button>`).join('')}</div>${close}</div>`;
+  else if(s.type==='sleep')el.innerHTML=`<div class="panel"><h2>Sleep</h2>${sleepForm(s.date,true)}${close}</div>`;
   else if (s.type === 'setup') el.innerHTML = `<form class="panel column" data-f="settings"><h2>Welcome to Horizon</h2><p class="note">These stay on this iPhone. You can change them later. Your data is erased if you delete the app, so export backups in Settings.</p>${settingsFields()}<button class="primary">Start</button></form>`;
   else if(s.type==='weightGoals')el.innerHTML=`<form class="panel column" data-f="weightGoals"><h2>Weight goals</h2>${field('Starting weight (lb)','startLb',S.startLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Target weight (lb)','goalLb',S.goalLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Starting date','startDate',S.startDate||today(),'type="date"')}<button class="primary">Save goals</button>${close}</form>`;
   else if(s.type==='stepGoal')el.innerHTML=`<form class="panel column" data-f="stepGoal" data-d="${esc(s.date)}"><h2>Step goal · ${nice(s.date)}</h2>${field('Steps','goal',s.goal,'type="number" min="1" max="50000" step="1" inputmode="numeric" required')}<label>Apply to<select name="apply"><option value="day">This day only</option><option value="default">Daily default and this day</option></select></label><button class="primary">Save goal</button>${close}</form>`;
@@ -517,6 +540,8 @@ const A = {
   pack: (b) => toggle(b.dataset.id, 'packing', +b.dataset.v),
   gym: b=>toggleGym(b.dataset.d,b.dataset.v),
   musclePeriod: b=>{ui.muscleDays=b.dataset.v==='7'?7:1;render();},
+  addSleep: ()=>{ui.sheet={type:'sleep',date:today()};drawSheet();},
+  editSleep: b=>{ui.sheet={type:'sleep',date:b.dataset.id};drawSheet();},
   weightGoals: ()=>{ui.sheet={type:'weightGoals'};drawSheet();},
   editStepGoal: b=>{const date=b.dataset.d||today();ui.sheet={type:'stepGoal',date,goal:L.stepSummary(stepsFor(date),S.stepGoal).goal};drawSheet();},
   quick: () => { ui.sheet = { type: 'quick' }; drawSheet(); $('#sheet input').focus(); },
@@ -562,6 +587,14 @@ async function restore(replace) {
 
 const SUBMIT = {
   poop: (v) => logPoop(v.place),
+  sleep: async (v,form) => {
+    const date=form.dataset.d,score=Number(v.score),minutes=Number(v.minutes);
+    if(v.score===''||v.minutes===''||!L.validSleepScore(score)||!L.validSleepMinutes(minutes)||!L.validSleepDate(date,today()))return toast('Enter a score from 0 to 100 and a valid sleep duration');
+    await save({...dayRec(date),sleep:score,sleepMinutes:minutes});
+    if(ui.sheet?.type==='sleep'){ui.sheet=null;drawSheet();}
+    // Clear stale inline drafts when the quick sheet saves the same date.
+    submitted='sleep';render();toast('Sleep saved');
+  },
   weight: async v => {
     const lb=Number(v.lb);
     if(!v.lb||!Number.isFinite(lb)||lb<=0||lb>1500)return toast('Enter a valid weight in pounds');
@@ -602,6 +635,12 @@ const SUBMIT = {
 const fieldKey = (el) => `${el.form?.dataset.f}|${el.form?.dataset.d}|${el.name}`;
 const fields = () => [...document.querySelectorAll('#view form input, #view form textarea')];
 let submitted = '';
+function updateSleepSlider(el){
+  const label=L.sleepDuration(Number(el.value));
+  el.setAttribute('aria-valuetext',label);
+  const output=el.form?.querySelector('.sleep-duration-value');
+  if(output)output.textContent=label;
+}
 function render() {
   const settingsFold=document.querySelectorAll('.settings-fold')[0];if(settingsFold)ui.settingsOpen=settingsFold.open;
   const folds=[...document.querySelectorAll('details[data-trip-fold]')];
@@ -610,7 +649,7 @@ function render() {
   submitted = '';
   $('#view').innerHTML = V[ui.view]();
   syncAtmosphere();
-  fields().forEach((el) => { if (drafts.has(fieldKey(el))) el.value = drafts.get(fieldKey(el)); });
+  fields().forEach((el) => { if (drafts.has(fieldKey(el))) el.value = drafts.get(fieldKey(el)); if(el.hasAttribute?.('data-sleep-slider'))updateSleepSlider(el); });
   spy();
 }
 function spy() {
@@ -630,7 +669,7 @@ document.addEventListener('touchend',e=>{if(!storyTouch)return;const t=e.changed
 document.addEventListener('touchcancel',()=>{storyTouch=null;},{passive:true});
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { ui.day = ui.days[b.closest('[data-sec]')?.dataset.sec] || null; A[b.dataset.a]?.(b); } });
 document.addEventListener('submit', (e) => { e.preventDefault(); submitted = e.target.dataset.f; SUBMIT[e.target.dataset.f]?.(Object.fromEntries(new FormData(e.target)), e.target); });
-document.addEventListener('input', (e) => { if (e.target.id === 'place') { ui.q = e.target.value; $('#chips').innerHTML = chips(); } });
+document.addEventListener('input', (e) => { if(e.target.hasAttribute?.('data-sleep-slider'))updateSleepSlider(e.target); if (e.target.id === 'place') { ui.q = e.target.value; $('#chips').innerHTML = chips(); } });
 document.addEventListener('change', async (e) => {
   if(ui.sheet?.type==='coach'&&e.target.name==='kind'){
     for(const label of document.querySelectorAll('#sheet [data-coach-kind]'))label.hidden=label.dataset.coachKind!==e.target.value;
@@ -638,6 +677,7 @@ document.addEventListener('change', async (e) => {
   const c = e.target.dataset.c;
   if (c === 'month') { ui.month = +e.target.value; ui.year ??= now().getFullYear(); render(); }
   if (c === 'year') { ui.year = +e.target.value; ui.month ??= now().getMonth(); render(); }
+  if(c==='sleepDate'&&L.validSleepDate(e.target.value,today())){ui.days.sleep=e.target.value;render();}
   if (c === 'money') { ui.money = e.target.value; render(); }
   if (c === 'import') {
     try { ui.sheet = { type: 'import', data: L.checkBackup(JSON.parse(await e.target.files[0].text())) }; drawSheet(); }

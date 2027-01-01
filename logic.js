@@ -312,7 +312,7 @@ const str = (v) => typeof v === 'string';
 const OK = {
   poop: (r) => str(r.place) && r.place && isDate(r.date) && isTime(r.time) && (r.notSolid===undefined||typeof r.notSolid==='boolean'),
   water: (r) => num(r.oz) && r.oz > 0 && isDate(r.date) && isTime(r.time),
-  day: (r) => isDate(r.date),
+  day: (r) => isDate(r.date) && (r.sleepMinutes===undefined||validSleepMinutes(r.sleepMinutes)),
   item: (r) => str(r.title) && isDate(r.date),
   goal: (r) => str(r.title) && isList(r.milestones),
   weight: (r) => num(r.lb) && isDate(r.date),
@@ -346,4 +346,12 @@ export function mergeRecords(current, incoming) {
 // Local Monday morning reminder; no notification permissions required.
 export function weighInDue(records, at=new Date()){
   return at.getDay()===1 && at.getHours()<12 && !records.some(w=>w.type==='weight' && w.date===dateKey(at) && Number.isFinite(w.lb) && w.lb>0);
+}
+
+// Sleep uses the pre-existing day record; old score-only records stay valid.
+export const validSleepScore = n => Number.isInteger(n)&&n>=0&&n<=100;
+export const validSleepMinutes = n => Number.isInteger(n)&&n>=0&&n<=1440;
+export const validSleepDate = (date,today) => isDate(date)&&date<=today;
+export function sleepDuration(minutes){
+  return Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
 }
