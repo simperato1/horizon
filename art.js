@@ -9,7 +9,7 @@ export function canoeMotion({progress,previous=progress,ounces,previousOunces=ou
 export function lakeScene(progress, previous=progress, {splash=false,celebrate=false,night=false,phase=0}={}) {
   const y = lakeHeight(progress), from=lakeHeight(previous);
   const delay = n => -(Math.max(0,phase)%n).toFixed(3)+'s';
-  return `<svg class="scene${night?' canoe-night':''}${splash?' canoe-splashing':''}${celebrate?' canoe-celebrating':''}" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  return `<svg class="scene${night?' canoe-night':''}${splash?' canoe-splashing':''}${celebrate?' canoe-celebrating':''}" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" role="button" tabindex="0" aria-label="Animate Snoopy and Woodstock on the lake" data-a="helloCanoe">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky-top,#121c48)"/><stop offset=".45" stop-color="var(--sky-mid,#4a3f82)"/><stop offset=".72" stop-color="var(--sky-horizon,#b8648c)"/><stop offset="1" stop-color="var(--sky-horizon,#ffc08a)"/></linearGradient>
 <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--lake-top,#e99a93)"/><stop offset=".2" stop-color="var(--lake-mid,#6f79b8)"/><stop offset="1" stop-color="var(--lake-deep,#17305c)"/></linearGradient>
 <radialGradient id="halo"><stop offset="0" stop-color="var(--celestial-glow,#ffe3b0)" stop-opacity=".9"/><stop offset="1" stop-color="var(--celestial-glow,#ffe3b0)" stop-opacity="0"/></radialGradient>
@@ -55,8 +55,8 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
        </mask>
       </defs>
       <g clip-path="url(#canoe-hull-repair)" stroke="#201b19" stroke-linecap="round" stroke-linejoin="round">
-       <path d="M8 135Q37 160 96 164Q140 166 175 165L175 211Q106 213 63 208Q25 206 10 189Z" fill="#f65439" stroke-width="5"/>
-       <path d="M14 149Q50 174 103 174L174 175" fill="none" stroke-width="4"/>
+       <path d="M8 135Q37 160 96 164Q140 166 175 165L175 212C123 212.5 70 212.5 35 208.5Q17 204 9 193Z" fill="#f75438" stroke-width="3.1"/>
+       <path d="M14 149Q50 174 103 173.5L174 174" fill="none" stroke-width="2.5"/>
       </g>
       <g clip-path="url(#canoe-bird-clip)" stroke="#201b19" stroke-linejoin="round">
        <path d="M170 165Q210 165 232 162Q250 160 270 151L270 191H170Z" fill="#f65439" stroke-width="4"/>
@@ -65,6 +65,14 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
       <!-- Pivots are fixed at the collar and bird's feet to avoid sliding seams. -->
       <g transform="translate(99 109)"><g class="canoe-head-reaction"><g class="canoe-snoopy-head"><g transform="translate(-99 -109)" clip-path="url(#canoe-head-clip)"><image href="./lake-boat.png" width="320" height="228"/></g></g></g></g>
       <g transform="translate(222 154)"><g class="canoe-woodstock"><g class="canoe-bird-idle"><g transform="translate(-222 -154)" clip-path="url(#canoe-bird-clip)"><image href="./lake-boat.png" width="320" height="228"/></g></g></g></g>
+      <g class="woodstock-oar-presence">
+       <g transform="translate(226 135)"><g class="woodstock-oar" stroke="#241b17" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0 0L19 33" fill="none" stroke="#241b17" stroke-width="5.4"/>
+        <path d="M0 0L19 33" fill="none" stroke="#cd9457" stroke-width="3.4"/>
+        <path d="M15 29Q18 26 22 30L29 42Q32 49 26 52Q20 54 17 48L11 35Q10 31 15 29Z" fill="#d99852" stroke-width="2.6"/>
+        <path d="M19 34L25 46" stroke-width="1.1" fill="none"/>
+       </g></g>
+      </g>
       <g class="canoe-flutter" fill="none" stroke="#ffe5a0" stroke-width="3" stroke-linecap="round"><path d="M241 67l9-10m-1 23 12-6m-4 20 12-1"/></g>
       <g transform="translate(110 158)"><g class="canoe-paddle"><g transform="translate(-110 -158)" stroke="#241b17" stroke-linejoin="round" stroke-linecap="round">
        <path d="M108 155 116 160 96 183Q98 196 86 212 76 227 61 226 45 226 42 215 36 205 53 188 68 175 87 176Z" fill="#d99852" stroke-width="4"/>
@@ -74,7 +82,6 @@ export function lakeScene(progress, previous=progress, {splash=false,celebrate=f
      <g class="canoe-stroke-ripple" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.6" stroke-linecap="round"><path d="M-40 8q9-4 20 0m-26 5q15-3 26 0"/><circle cx="-35" cy="4" r="1.4" fill="var(--reflection,#d0ecfc)" stroke="none"/></g>
     </g>
    </g>
-   <g class="canoe-hello-hearts" fill="#ffc4cc" stroke="#fff1df" stroke-width=".55"><path d="M-20-70C-34-80-22-87-20-79C-15-87-5-80-20-70Z"/><path d="M29-77C18-85 28-91 29-85C35-91 42-84 29-77Z"/><circle cx="2" cy="-88" r="2.2" fill="#fff3b5"/></g>
    <g class="canoe-hello-ring" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.3"><ellipse cx="0" cy="7" rx="60" ry="7"/><ellipse cx="0" cy="11" rx="69" ry="10" opacity=".6"/></g>
    <g class="canoe-splash" fill="var(--reflection,#d0ecfc)" stroke="none"><circle cx="-30" cy="3" r="2.4"/><circle cx="-45" cy="-5" r="2"/><circle cx="-20" cy="-12" r="2.5"/><circle cx="29" cy="0" r="2.2"/><circle cx="43" cy="-7" r="1.8"/><path d="M-47 8q15-7 27 0m45 1q11-6 25 0" fill="none" stroke="var(--reflection,#d0ecfc)" stroke-width="1.7"/></g>
    <g class="canoe-celebration" fill="#ffdf91" stroke="#fff1bb" stroke-width=".7">

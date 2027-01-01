@@ -1,12 +1,12 @@
 # Horizon
 
-Version 22 - Dark graphite icon and more living lake animations (offline cache horizon-v25).
+Version 23 - Tap-to-animate lake and smoother paddling (offline cache horizon-v26).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_22.zip` in the Files app (tap it).
+1. Unzip `Horizon_23.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 22; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 23; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js and lake-boat.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -182,8 +182,9 @@ Do not put personal details in the code, because the repository is public.
   water log, including once the goal has been reached. Crossing 100% adds a
   brief golden sparkle, raised paddle, Snoopy nods and Woodstock hops.
 - In daylight Snoopy periodically looks around, and Woodstock hops and makes
-  short fluttering loops before landing. Tap the lake or the wave button
-  for a greeting with little hearts and ripples (no data is logged).
+  short fluttering loops before landing. The canoe turns more smoothly; the
+  paddle strokes alternate. Tap the lake illustration for a little rock,
+  nods, hops and ripples (no data is logged). No visible tap button or hearts.
 - From 8 PM to 6 AM local time the route and paddle rest, with quiet bobbing and
   floating Zs, sleepy head nods and gentle breathing. The app honors the device's reduced-motion setting. No new
   network requests, audio, permissions, or storage changes.

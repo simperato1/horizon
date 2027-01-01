@@ -478,12 +478,27 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
   21%,25%{transform:translate(289px,1px)}
   71%,75%{transform:translate(188px,-1px)}
 }
-.canoe-facing{animation:canoe-turn 44s steps(1,end) infinite;animation-delay:var(--route-delay,0s);transform-origin:0 0}
-@keyframes canoe-turn{0%,100%{transform:scaleX(1)}25%{transform:scaleX(-1)}75%{transform:scaleX(1)}}
+/* Ease through a narrow side-on silhouette before changing direction. */
+.canoe-facing{animation:canoe-turn 44s ease-in-out infinite;animation-delay:var(--route-delay,0s);transform-origin:0 0}
+@keyframes canoe-turn{
+  0%,20%,75%,100%{transform:scaleX(1)}
+  22.5%{transform:scaleX(.42)}
+  22.51%{transform:scaleX(-.42)}
+  25%,70%{transform:scaleX(-1)}
+  72.5%{transform:scaleX(-.42)}
+  72.51%{transform:scaleX(.42)}
+}
 .canoe-bob{animation:canoe-bob 4.4s ease-in-out infinite;animation-delay:var(--bob-delay,0s);transform-origin:0 0}
 @keyframes canoe-bob{0%,100%{transform:translateY(0px) rotate(-1deg)}50%{transform:translateY(-2px) rotate(1.6deg)}}
 .canoe-paddle{animation:canoe-row 2.8s ease-in-out infinite;animation-delay:var(--row-delay,0s);transform-origin:0 0}
-@keyframes canoe-row{0%,100%{transform:rotate(-14deg)}40%{transform:rotate(18deg)}65%{transform:rotate(9deg)}}
+@keyframes canoe-row{
+  0%,100%{transform:rotate(-14deg)}
+  15%{transform:translateY(-1px) rotate(-23deg)}
+  32%{transform:translateY(1px) rotate(-5deg)}
+  56%{transform:rotate(23deg)}
+  70%{transform:translateY(-1px) rotate(15deg)}
+  84%{transform:translateY(-2px) rotate(-4deg)}
+}
 .canoe-wake{opacity:.46;animation:canoe-wake 2.8s ease-in-out infinite;animation-delay:var(--row-delay,0s)}
 @keyframes canoe-wake{0%,100%{opacity:.24}50%{opacity:.72}}
 .canoe-stroke-ripple{opacity:.2;animation:canoe-ripple 2.8s ease-out infinite;animation-delay:var(--row-delay,0s)}
@@ -589,12 +604,10 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 @keyframes snoopy-surprise{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}55%{transform:rotate(4deg)}}
 .canoe-celebrating .canoe-head-reaction{animation:snoopy-yes .6s ease-in-out 3}
 @keyframes snoopy-yes{0%,100%{transform:rotate(0deg)}42%{transform:rotate(7deg)}72%{transform:rotate(-5deg)}}
-.canoe-hello-hearts,.canoe-hello-ring{opacity:0;pointer-events:none}
+.canoe-hello-ring{opacity:0;pointer-events:none}
 .canoe-hello .canoe-head-reaction{animation:snoopy-yes .65s ease-in-out 3}
 .canoe-hello .canoe-woodstock{animation:canoe-hop .68s ease-in-out 3}
-.canoe-hello .canoe-hello-hearts{animation:hello-hearts 2s ease-out both}
 .canoe-hello .canoe-hello-ring{animation:hello-ring 1.3s ease-out both;transform-origin:0 7px}
-@keyframes hello-hearts{0%{opacity:0;transform:translateY(10px) scale(.8)}23%,63%{opacity:1;transform:translateY(-4px) scale(1)}100%{opacity:0;transform:translateY(-22px) scale(1.15)}}
 @keyframes hello-ring{0%{opacity:0;transform:scale(.8)}28%{opacity:.75}100%{opacity:0;transform:scale(1.3)}}
 /* Nighttime rests consistently at the same lake position, even on tab changes. */
 .canoe-night .canoe-snoopy-head{animation:snoopy-sleepy 5.6s ease-in-out infinite;animation-delay:var(--breath-delay,0s)}
@@ -603,9 +616,33 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 @keyframes woodstock-doze{0%,100%{transform:scaleY(.94)}50%{transform:scaleY(1)}}
 .canoe-night .canoe-flutter{animation:none;opacity:0}
 .canoe-night.canoe-hello .canoe-bird-idle,.canoe-night.canoe-splashing .canoe-bird-idle,.canoe-night.canoe-celebrating .canoe-bird-idle{animation:none}
-.canoe-hi{position:absolute;left:18px;bottom:14px;z-index:1;width:42px;height:42px;min-height:42px;border-radius:50%;font-size:19px;background:var(--dock);background:color-mix(in srgb,var(--dock) 83%,transparent);border:1px solid var(--line);box-shadow:0 4px 14px #03091f44}
 @media(prefers-reduced-motion:reduce){
-  .canoe-hello .canoe-hello-hearts{opacity:1}
   .canoe-hello .canoe-hello-ring{opacity:.5}
   .canoe-night .canoe-snoopy-head{transform:rotate(4deg)}
+}
+
+/* The illustrated lake is the control; no separate visible tap button.
+   Its text overlay is decorative except for the existing Settings/Water controls. */
+.hero .scene[data-a="helloCanoe"]{cursor:pointer;touch-action:manipulation}
+.hero .scene[data-a="helloCanoe"]:focus-visible{outline:2px solid var(--aqua);outline-offset:-3px}
+.hero-text{pointer-events:none}
+.hero-text button{pointer-events:auto}
+/* A tap makes the boat rock, the characters hop/nod and the paddle splash.
+   This never adds a water entry. */
+.canoe-hello:not(.canoe-splashing) .canoe-reaction{animation:canoe-rock 1.2s ease-in-out both}
+.canoe-hello:not(.canoe-splashing) .canoe-splash{animation:canoe-splash 1.35s ease-out both}
+.canoe-hello:not(.canoe-splashing) .canoe-paddle{animation:canoe-tap-row 1.05s ease-in-out 2}
+.canoe-night.canoe-hello:not(.canoe-splashing) .canoe-paddle{animation:canoe-tap-row 1.05s ease-in-out 2}
+@keyframes canoe-tap-row{0%,100%{transform:rotate(-14deg)}25%{transform:rotate(-26deg)}63%{transform:rotate(28deg)}}
+/* Woodstock's little oar rows in counterpoint with Snoopy, then rests while
+   Woodstock is airborne. The phase is shared with the existing flight loop. */
+.woodstock-oar-presence{animation:woodstock-oar-presence 22s linear infinite;animation-delay:var(--bird-delay,0s)}
+@keyframes woodstock-oar-presence{0%,9%,23%,39%,75%,91%,100%{opacity:1}12%,19%,42%,72%,94%,98%{opacity:0}}
+.woodstock-oar{transform-origin:0 0;transform-box:view-box;animation:woodstock-row 2.8s ease-in-out infinite;animation-delay:calc(var(--row-delay,0s) - .65s)}
+@keyframes woodstock-row{0%,100%{transform:rotate(12deg)}15%{transform:rotate(24deg)}55%{transform:rotate(-20deg)}75%{transform:rotate(-7deg)}}
+.canoe-night .woodstock-oar-presence{animation:none;opacity:.85}
+.canoe-night .woodstock-oar{animation:none;transform:rotate(20deg)}
+.canoe-hello .woodstock-oar-presence,.canoe-splashing .woodstock-oar-presence,.canoe-celebrating .woodstock-oar-presence{animation:none;opacity:0}
+@media(prefers-reduced-motion:reduce){
+  .canoe-hello .canoe-splash{opacity:.6}
 }
