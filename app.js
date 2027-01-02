@@ -6,7 +6,7 @@ import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 import { dailyProgress, annualRecap, archivedYears, revealDay } from './recap.js';
 
-const APP_RELEASE = '32';
+const APP_RELEASE = '33';
 const RECAP_SLIDE_COUNTS = {log:11,annual:12};
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -214,8 +214,12 @@ function heroView(){
 }
 function dailyTaskBar(){
   const progress=dailyProgress(R,S,today());
+  const segments=progress.parts.map(p=>`<span class="daily-task-segment" aria-hidden="true"><i style="width:${p.fraction*100}%"></i></span>`).join('');
   return `<section class="daily-task-bar card" aria-label="Daily task progress">
-    <div class="daily-task-track" role="progressbar" aria-label="Today's combined completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.percent}"><span style="width:${progress.fraction*100}%"></span></div>
+    <div class="daily-task-track" role="progressbar" aria-label="Today's combined completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.percent}" aria-valuetext="${progress.percent}%, ${progress.finished} of ${progress.units} tasks complete" style="--segment-gap:${progress.units>18?1:3}px">
+      <span class="day-progress-watermark" aria-hidden="true">Day Progress</span>
+      ${segments}
+    </div>
     <strong class="daily-task-percent" aria-hidden="true">${progress.percent}%</strong>
   </section>`;
 }

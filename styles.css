@@ -531,9 +531,11 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .calorie-target-set{border:1px solid var(--line);border-radius:14px;color:var(--sun);background:color-mix(in srgb,var(--card) 82%,white 18%);font-weight:600}
 
 /* One compact daily completion bar, placed directly below the living lake. */
-.daily-task-bar.card{display:flex;align-items:center;gap:10px;margin:7px 15px 0;padding:7px 10px;border-radius:14px;min-height:0}
-.daily-task-track{flex:1;min-width:0;height:5px;border-radius:8px;background:color-mix(in srgb,var(--soft) 17%,transparent);overflow:hidden;margin:0}
-.daily-task-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--aqua),var(--sun));transition:width .4s ease}
+.daily-task-bar.card{display:flex;align-items:center;gap:10px;margin:7px 15px 0;padding:6px 10px;border-radius:13px;min-height:0}
+.daily-task-track{position:relative;isolation:isolate;display:flex;align-items:stretch;flex:1;min-width:0;gap:var(--segment-gap,3px);height:15px;margin:0;overflow:hidden}
+.day-progress-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none;color:var(--text,#fff);opacity:.42;font-size:10px;font-weight:600;line-height:1;white-space:nowrap;letter-spacing:.04em;text-shadow:0 1px 2px #0005}
+.daily-task-segment{display:block;position:relative;flex:1 1 0;min-width:0;background:color-mix(in srgb,var(--soft) 17%,transparent);border-radius:4px;overflow:hidden}
+.daily-task-segment>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--aqua),var(--sun));transition:width .4s ease}
 .daily-task-percent{flex:none;min-width:34px;text-align:right;font-size:13px;font-weight:600;line-height:1;color:var(--sun);font-variant-numeric:tabular-nums}
 .reveal-card{width:100%;text-align:center;margin:0}
 .recap-archive-years{margin-top:10px}
@@ -553,7 +555,7 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
   .daily-task-bar.card{margin-left:11px;margin-right:11px;padding-left:8px;padding-right:8px}
   .annual-slide{padding:19px 12px}.recap-metrics{padding:4px 8px}
 }
-@media(prefers-reduced-motion:reduce){.daily-task-track>span{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.daily-task-segment>i{transition:none!important}}
 
 /* Whole-week agenda, from Monday to Sunday. The rows expand only as needed. */
 .weekly-calendar{gap:9px}

@@ -1,12 +1,12 @@
 # Horizon
 
-Version 32 - Compact daily completion bar (offline cache horizon-v35).
+Version 33 - Segmented day progress bar (offline cache horizon-v36).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_32.zip` in the Files app (tap it).
+1. Unzip `Horizon_33.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 32; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 33; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js, lake-boat.png, couple-boat.png and couple-boat-night.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -207,7 +207,7 @@ Do not put personal details in the code, because the repository is public.
   records, database identity, and data format version are retained.
 
 ## Daily completion bar
-The bar immediately beneath the lake tracks water only before January 4, 2027. On and after that date it combines water progress, daily steps, checked gym exercises on scheduled workout days, and each actual checklist task due or carried forward to today. Rest days omit gym, and calendar events, birthdays and holidays never count as tasks. Only the thin bar and completion percentage are visible; details are available in their respective sections. When a calorie reference is configured, food logging is included in the completion calculation, not eating less or restricting intake. Each target or scheduled workout contributes one unit, each checklist task one unit, and progress toward water, steps and gym is fractional. Bar values update as records are added or edited and reset at local midnight.
+The slim segmented bar beneath the lake displays a faint Day Progress label and overall percentage. Before January 4, 2027, water is the only segment. From January 4 onward, water, steps, the entire scheduled workout, Monday weigh-in (Monday only), and each actual checklist task due or carried forward to today each have one equal-sized segment. Rest days omit the workout segment; optional extra workouts are not required. Water, steps and workout segments fill proportionally, while checklist tasks and Monday weigh-in fill when logged/completed. Events, work, birthdays and holidays are never counted as tasks. When a calorie reference is configured, food logging has one segment; completion never depends on calorie restriction or the amount eaten. Weight logging completion never depends on the weight measured. The percentage is the mean of the applicable segment fractions and updates with records and local dates.
 Annual totals are calculated only after unlock and only from locally saved records. Averages use logged days/nights, not assumed missing values. Historical goal changes are not reconstructed; step goals are counted where a goal was saved with that record. Trip days are scheduled calendar days, not evidence of actual travel. Weigh-in change is descriptive. No data migration or new storage is required.
 
 ## Weekly Calendar

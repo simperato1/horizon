@@ -25,10 +25,16 @@ export function dailyProgress(records, settings, date) {
     parts.push({key:'steps',label:'Steps',current:steps.count??0,total:steps.goal,fraction:steps.progress});
     const gym = gymChecks(rows,date);
     if(gym.total)parts.push({key:'gym',label:'Gym',current:gym.done,total:gym.total,fraction:gym.done/gym.total});
+    // The entire planned workout is one unit; steps and the Monday
+    // weigh-in are independent units. No workout unit on rest days.
+    if(L.fromKey(date).getDay()===1) {
+      const logged=rows.some(r=>r.type==='weight'&&validAmount(r.lb)&&r.lb>0);
+      parts.push({key:'weight',label:'Weigh-in',current:Number(logged),total:1,fraction:Number(logged)});
+    }
     const tasks = records.filter(r=>userTask(r)&&L.taskDate(r,date)===date);
-    if(tasks.length) {
-      const done=tasks.filter(r=>r.done===true).length;
-      parts.push({key:'tasks',label:'Tasks',current:done,total:tasks.length,fraction:done/tasks.length});
+    for(const task of tasks) {
+      const done=Number(task.done===true);
+      parts.push({key:'task',id:task.id,label:task.title||'Task',current:done,total:1,fraction:done});
     }
     // Food logging is a neutral check. A target comparison is information,
     // not a point for consuming less, and no intake can reduce completion.
@@ -39,12 +45,11 @@ export function dailyProgress(records, settings, date) {
         status:!food.length?'Not logged':total===goal?'At target':total<goal?'Below target':'Above target'});
     }
   }
-  // Water, steps, scheduled gym, and logged meals are one unit each.
-  // Each actual checklist task contributes one unit (not calendar events).
-  const weight = p=>p.key==='tasks'?p.total:1;
-  const units=sum(parts,weight), completed=sum(parts,p=>p.fraction*weight(p));
+  // Each displayed segment has equal weight; optional logging is
+  // never scored by the amount eaten or the number on the scale.
+  const units=parts.length, completed=sum(parts,p=>p.fraction);
   const fraction=completed/units;
-  return {parts,units,completed,fraction,percent:fraction>=1?100:Math.min(99,Math.round(fraction*100))};
+  return {parts,units,completed,finished:parts.filter(p=>p.fraction>=1).length,fraction,percent:fraction>=1?100:Math.min(99,Math.round(fraction*100))};
 }
 
 export const revealDay = now => now.getMonth()===11 && now.getDate()===31 && now.getFullYear()>=L.FIRST_WRAPPED_YEAR;
