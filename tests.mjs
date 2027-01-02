@@ -309,6 +309,12 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/16<small> \/ 80 oz/);
     assert.match(view(),/class="scene"[^>]*aria-hidden="true"/);
     assert.match(view(),/class="daily-task-bar card"/);
+    const progressMarkup=view().match(/<section class="daily-task-bar card"[\s\S]*?<\/section>/)?.[0];
+    assert.ok(progressMarkup);
+    assert.match(progressMarkup.replace(/<[^>]+>/g,'').trim(),/^\d+%$/);
+    assert.doesNotMatch(progressMarkup,/daily-task-heading|daily-task-parts|daily-part|<button/);
+    assert.match(progressMarkup,new RegExp('aria-valuenow="'+dailyProgress(mod.R,mod.S,'2027-01-04').percent+'"'));
+
     assert.ok(view().indexOf('class="daily-task-bar card"')>view().indexOf('id="s-today"'));
     assert.ok(view().indexOf('class="daily-task-bar card"')<view().indexOf('class="page-nav-wrap"'));
     assert.doesNotMatch(view(),/class="scene[^"]*canoe-celebrating/);
@@ -646,7 +652,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v34');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','horizon-v33','horizon-v34','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v35');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','horizon-v33','horizon-v34','horizon-v35','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -657,7 +663,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','delete:horizon-v32','delete:horizon-v33','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','delete:horizon-v32','delete:horizon-v33','delete:horizon-v34','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{

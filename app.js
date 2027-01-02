@@ -6,7 +6,7 @@ import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 import { dailyProgress, annualRecap, archivedYears, revealDay } from './recap.js';
 
-const APP_RELEASE = '31';
+const APP_RELEASE = '32';
 const RECAP_SLIDE_COUNTS = {log:11,annual:12};
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -215,15 +215,8 @@ function heroView(){
 function dailyTaskBar(){
   const progress=dailyProgress(R,S,today());
   return `<section class="daily-task-bar card" aria-label="Daily task progress">
-    <div class="daily-task-heading"><b>Daily progress</b><strong>${progress.percent}%</strong></div>
     <div class="daily-task-track" role="progressbar" aria-label="Today's combined completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.percent}"><span style="width:${progress.fraction*100}%"></span></div>
-    <div class="daily-task-parts">${progress.parts.map(p=>{
-      const compact=n=>n>=1000?number(n/1000)+'k':number(n);
-      const detail=p.key==='calories'?p.status:p.key==='water'?number(p.current)+'/'+number(p.total)+' oz':p.key==='steps'?compact(p.current)+'/'+compact(p.total):p.current+'/'+p.total;
-      const destination=p.key==='steps'?'gym':p.key==='tasks'?'today':p.key;
-      const symbol=p.fraction>=1?'✓':'';
-      return `<button class="daily-part ${p.fraction>=1?'complete':''}" data-a="${p.key==='tasks'?'dailyTasks':'sectionToday'}" data-v="${destination}" aria-label="${p.label}: ${esc(detail)}"><span>${p.label}${symbol?' <i aria-hidden="true">'+symbol+'</i>':''}</span><small>${esc(detail)}</small></button>`;
-    }).join('')}</div>
+    <strong class="daily-task-percent" aria-hidden="true">${progress.percent}%</strong>
   </section>`;
 }
 const yearRevealCard=(kind,year)=>`<button class="wrapcard reveal-card" data-a="wrapped" data-kind="${kind}" data-y="${year}"><b>${kind==='annual'?year+' in Horizon':year+' Log Wrapped'} ✨</b><small>Tap to reveal</small></button>`;
@@ -646,7 +639,6 @@ const A = {
   go: (b) => go(b.dataset.v),
   shiftSection: b=>shiftSection(Number(b.dataset.v)),
   sectionToday: (b) => { ui.days[b.dataset.v] = null; go(b.dataset.v); },
-  dailyTasks: () => {go('today');document.querySelector('.dashboard .checklist')?.scrollIntoView({behavior:'smooth',block:'start'});},
   openToday: () => { ui.days.plan = null; go('plan'); },
   sections: () => { ui.sheet = {type:'sections'}; drawSheet(); },
   sectionGo: (b) => { ui.sheet=null; drawSheet(); go(b.dataset.v); },

@@ -531,18 +531,10 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .calorie-target-set{border:1px solid var(--line);border-radius:14px;color:var(--sun);background:color-mix(in srgb,var(--card) 82%,white 18%);font-weight:600}
 
 /* One compact daily completion bar, placed directly below the living lake. */
-.daily-task-bar.card{margin:10px 15px 0;padding:9px 12px 5px;border-radius:20px}
-.daily-task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-.daily-task-heading b{font-weight:500;color:var(--soft)}
-.daily-task-heading strong{font-size:16px;color:var(--sun);font-variant-numeric:tabular-nums}
-.daily-task-track{height:7px;border-radius:8px;background:color-mix(in srgb,var(--soft) 17%,transparent);overflow:hidden;margin:6px 0 4px}
+.daily-task-bar.card{display:flex;align-items:center;gap:10px;margin:7px 15px 0;padding:7px 10px;border-radius:14px;min-height:0}
+.daily-task-track{flex:1;min-width:0;height:5px;border-radius:8px;background:color-mix(in srgb,var(--soft) 17%,transparent);overflow:hidden;margin:0}
 .daily-task-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--aqua),var(--sun));transition:width .4s ease}
-.daily-task-parts{display:flex;align-items:stretch;gap:4px}
-.daily-part{flex:1;min-width:0;min-height:39px;text-align:center;padding:3px 1px 2px;line-height:1.2;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:#f8fbff}
-.daily-part>span{font-size:12px;font-weight:500;white-space:nowrap}
-.daily-part i{color:var(--aqua);font-style:normal;font-size:10px}
-.daily-part small{font-size:10px;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance;color:var(--soft)}
-.daily-part.complete>span{color:var(--aqua)}
+.daily-task-percent{flex:none;min-width:34px;text-align:right;font-size:13px;font-weight:600;line-height:1;color:var(--sun);font-variant-numeric:tabular-nums}
 .reveal-card{width:100%;text-align:center;margin:0}
 .recap-archive-years{margin-top:10px}
 .recap-archive-year{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -559,7 +551,6 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .annual-log-link{width:100%;margin-top:5px}
 @media(max-width:365px){
   .daily-task-bar.card{margin-left:11px;margin-right:11px;padding-left:8px;padding-right:8px}
-  .daily-task-parts{gap:1px}.daily-part>span{font-size:11px}.daily-part small{font-size:9px}
   .annual-slide{padding:19px 12px}.recap-metrics{padding:4px 8px}
 }
 @media(prefers-reduced-motion:reduce){.daily-task-track>span{transition:none!important}}
