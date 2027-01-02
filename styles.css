@@ -529,3 +529,87 @@ nav .dock-menu,.icon-close{background:color-mix(in srgb,var(--card) 75%,transpar
 .calorie-target-track span{display:block;height:100%;border-radius:12px;background:var(--aqua);transition:width .25s ease}
 .calorie-target>small{color:#f8fbff;font-size:14px}
 .calorie-target-set{border:1px solid var(--line);border-radius:14px;color:var(--sun);background:color-mix(in srgb,var(--card) 82%,white 18%);font-weight:600}
+
+/* One compact daily completion bar, placed directly below the living lake. */
+.daily-task-bar.card{margin:10px 15px 0;padding:9px 12px 5px;border-radius:20px}
+.daily-task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.daily-task-heading b{font-weight:500;color:var(--soft)}
+.daily-task-heading strong{font-size:16px;color:var(--sun);font-variant-numeric:tabular-nums}
+.daily-task-track{height:7px;border-radius:8px;background:color-mix(in srgb,var(--soft) 17%,transparent);overflow:hidden;margin:6px 0 4px}
+.daily-task-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--aqua),var(--sun));transition:width .4s ease}
+.daily-task-parts{display:flex;align-items:stretch;gap:4px}
+.daily-part{flex:1;min-width:0;min-height:39px;text-align:center;padding:3px 1px 2px;line-height:1.2;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:#f8fbff}
+.daily-part>span{font-size:12px;font-weight:500;white-space:nowrap}
+.daily-part i{color:var(--aqua);font-style:normal;font-size:10px}
+.daily-part small{font-size:10px;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance;color:var(--soft)}
+.daily-part.complete>span{color:var(--aqua)}
+.reveal-card{width:100%;text-align:center;margin:0}
+.recap-archive-years{margin-top:10px}
+.recap-archive-year{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.recap-archive-year>div{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:flex-end}
+.recap-archive-year .mini-link{font-size:13px}
+.annual-slide{gap:10px;padding:25px 18px}
+.annual-slide>strong{font-size:clamp(30px,9.4vw,58px);font-variant-numeric:tabular-nums;max-width:100%}
+.annual-slide>p{font-size:14px;line-height:1.35}
+.recap-metrics{display:grid;gap:0;width:100%;background:#131e3c45;border:1px solid #ffffff25;border-radius:18px;padding:5px 12px;margin-top:7px;text-align:left}
+.recap-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #ffffff25}
+.recap-metrics>div:last-child{border-bottom:0}
+.recap-metrics span{font-size:13px;color:#eee9f3;flex:1;min-width:0}
+.recap-metrics b{font-size:14px;flex:1;min-width:0;text-align:right;color:#fff1db;overflow-wrap:anywhere}
+.annual-log-link{width:100%;margin-top:5px}
+@media(max-width:365px){
+  .daily-task-bar.card{margin-left:11px;margin-right:11px;padding-left:8px;padding-right:8px}
+  .daily-task-parts{gap:1px}.daily-part>span{font-size:11px}.daily-part small{font-size:9px}
+  .annual-slide{padding:19px 12px}.recap-metrics{padding:4px 8px}
+}
+@media(prefers-reduced-motion:reduce){.daily-task-track>span{transition:none!important}}
+
+/* Whole-week agenda, from Monday to Sunday. The rows expand only as needed. */
+.weekly-calendar{gap:9px}
+.week-heading{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:5px;text-align:center}
+.week-heading>div{display:flex;flex-direction:column;align-items:center;min-width:0}
+.week-heading b{font-size:16px;font-weight:600;line-height:1.2}
+.week-heading .week-today{min-height:27px;font-size:12px;color:var(--aqua)}
+.week-arrow{min-height:42px;border:1px solid var(--line);background:var(--card);border-radius:13px;font-size:28px;line-height:1;color:var(--sun)}
+.week-add-panel.card{padding:8px 10px}
+.week-add-panel>small{font-size:12px;display:block;margin:0 0 5px 2px}
+.week-add-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.week-add-actions button{background:color-mix(in srgb,var(--card) 78%,var(--aqua) 22%);border:1px solid var(--line);border-radius:10px;min-height:40px;font-size:12px;font-weight:600;white-space:nowrap;color:#f8fbff}
+.week-add-actions button[data-a=addWork]{background:color-mix(in srgb,var(--card) 85%,#d2a04f 15%)}
+.week-add-actions button[data-a=addCoach]{background:color-mix(in srgb,var(--card) 82%,#73bd92 18%)}
+.week-board.card{padding:0;overflow:hidden;border-radius:19px}
+.week-day{display:grid;grid-template-columns:63px minmax(0,1fr);min-height:58px;border-bottom:1px solid var(--line);transition:background .12s;scroll-margin-top:80px}
+.week-day:last-child{border-bottom:0}
+.week-day.selected{background:color-mix(in srgb,var(--card) 89%,var(--aqua) 11%)}
+.week-day-label{display:grid;grid-template-columns:minmax(0,1fr) 17px;align-items:center;align-self:start;padding:4px 2px 4px 5px}
+.week-day-label>button:first-child{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;gap:4px;min-height:47px}
+.week-day-label small{font-size:10px;text-transform:uppercase;color:var(--soft);letter-spacing:.02em}
+.week-day-label strong{font-weight:600;font-size:23px}
+.week-day.is-today .week-day-label strong{color:var(--aqua)}
+.week-day-add{font-size:17px;min-height:44px;color:var(--soft)}
+.week-day-entries{border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:4px;padding:5px 6px;min-width:0}
+.week-free{font-size:13px;color:var(--soft);opacity:.6;padding-left:7px}
+.week-entry{display:flex;align-items:stretch;min-width:0;border-radius:9px;border-left:3px solid var(--aqua);background:color-mix(in srgb,var(--card) 83%,var(--aqua) 17%);overflow:hidden}
+.week-entry-main{flex:1;min-width:0;min-height:39px;display:flex;text-align:left;align-items:center;gap:6px;padding:4px 5px}
+.week-entry-mark{flex:none;font-size:15px;width:13px;text-align:center;color:var(--aqua)}
+.week-entry-copy{min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.2}
+.week-entry-copy b{font-size:13px;font-weight:500;overflow-wrap:anywhere;white-space:normal}
+.week-entry-copy small{font-size:10px;overflow-wrap:anywhere}
+.kind-task{border-left-color:#c7b5f6;background:color-mix(in srgb,var(--card) 86%,#b3a3ee 14%)}
+.kind-task .week-entry-mark{color:#d8caff}
+.kind-task.task-done .week-entry-copy b{text-decoration:line-through;opacity:.7}
+.kind-task.task-done .week-entry-mark{color:#a3e7bf}
+.kind-work{border-left-color:#edc17e;background:color-mix(in srgb,var(--card) 86%,#c9985b 14%)}
+.kind-work .week-entry-mark{color:#edc17e}
+.kind-soccer{border-left-color:#88d0a8;background:color-mix(in srgb,var(--card) 85%,#84ca9a 15%)}
+.kind-soccer .week-entry-mark{color:#a3e7bf}
+.kind-trip{border-left-color:#efadbc;background:color-mix(in srgb,var(--card) 87%,#e998b2 13%)}
+.kind-trip .week-entry-mark{color:#efadbc}
+.kind-holiday{border-left-color:#9baac4;opacity:.85}
+.week-drag{width:34px;min-width:34px;min-height:42px;display:grid;place-items:center;color:var(--soft);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.week-drag svg{width:15px;height:21px;pointer-events:none}
+.week-entry.dragging{opacity:.45}
+.week-day.drop-target{background:color-mix(in srgb,var(--card) 64%,var(--aqua) 36%);box-shadow:inset 0 0 0 2px var(--aqua)}
+.week-drag-ghost{position:fixed;z-index:100;transform:translate(-50%,-125%);pointer-events:none;padding:9px 13px;border-radius:12px;background:var(--card);color:#fff;border:1px solid var(--aqua);box-shadow:0 5px 24px #0006;max-width:min(75vw,280px);overflow-wrap:anywhere;font-size:13px}
+.week-hint{text-align:center;font-size:11px;color:var(--soft);margin:1px 0 7px}
+@media(max-width:365px){.week-day{grid-template-columns:56px minmax(0,1fr)}.week-add-actions{gap:4px}.week-add-actions button{font-size:11px}.week-day-entries{padding:4px}}

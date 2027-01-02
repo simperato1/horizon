@@ -1,12 +1,12 @@
 # Horizon
 
-Version 30 - Darker Home Screen icon for Clear Light appearance (offline cache horizon-v33).
+Version 31 - Weekly calendar, hidden year-end recaps and daily completion bar (offline cache horizon-v34).
 
 A private, offline life planner for iPhone. No accounts, analytics, AI or server.
 
 ## Put it online (free, once)
 You can do this in Safari on your iPhone.
-1. Unzip `Horizon_30.zip` in the Files app (tap it).
+1. Unzip `Horizon_31.zip` in the Files app (tap it).
 2. At github.com, make a free account, then create a new **public** repository called `horizon`.
 3. In the repository choose "uploading an existing file", select **all the files** from the unzipped folder, and commit.
 4. Repository **Settings → Pages → Build and deployment**: Source "Deploy from a branch", branch `main`, folder `/ (root)`. Save.
@@ -23,7 +23,7 @@ the old Home Screen icon, or change the site address. Open the installed app and
 export a backup to Files first. Unzip this release, upload/replace the files in the
 same repository and branch, then commit. After Pages finishes deploying, open
 Horizon online, close all open copies (including Safari tabs), and reopen from your
-existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 30; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
+existing icon. The new service worker activates as soon as all updated assets are cached, even if an old copy is still open. Reopen the existing app once more. Go to Settings and verify Horizon version 31; use Check for updates when online for later releases. If it reports an update ready, save unfinished edits and tap Reload Horizon.
 If the previous design persists, check GitHub Pages has finished deploying and confirm that app.js, sw.js, lake-boat.png, couple-boat.png and couple-boat-night.png are present at the repository root (not nested inside another folder). Do not delete the Home Screen icon or clear website data. Check the new dashboard and that your records are still present. Keep the backup
 private; never upload JSON backups or Apple Calendar files to GitHub.
 
@@ -63,8 +63,7 @@ Reduced-motion preferences disable movement transitions.
 - The landscape and water-glass animations are preserved and refined, with a
   cohesive glass treatment, matching navigation icons, refreshed soccer art,
   and front/back muscle illustrations.
-- The year-end recap is now a 11-card, swipeable and button-navigable story.
-  Wrapped starts in 2027, and 2027 Wrapped opens January 1, 2028.
+- The full Horizon year-end recap has 12 swipeable, button-navigable cards across all tracking sections; the detailed Log Wrapped retains its 11 cards when logs exist. Both unlock at local midnight on December 31, starting in 2027. They appear on the Home and Log pages on December 31 only; previously unlocked years stay available in the collapsed Settings archive. No locked recap cards or totals appear earlier. December 31 totals reflect records saved so far and update as entries change.
   No annual recap is available for 2026 or older years; individual historical
   log entries and closed-month totals are unchanged.
 - Water presets on an earlier day now open a prefilled date/time form; the
@@ -96,7 +95,7 @@ Reduced-motion preferences disable movement transitions.
   highlighted in amber without a text label; unflagged entries look normal.
 - Monthly totals still include all logs; there is no separate monthly consistency
   count. The number marked Not solid appears only in an additional annual
-  Wrapped card, starting when 2027 Wrapped opens January 1, 2028.
+  Wrapped card, starting December 31, 2027.
   Backups contain the underlying flags, so reading them can spoil the reveal.
 
 ## Gym, steps and weight
@@ -118,7 +117,7 @@ Reduced-motion preferences disable movement transitions.
 
 ## Manual calendar and personal birthdays
 
-Calendar shows only events, trips and manually scheduled coaching sessions. The home
+Calendar shows dated events, tasks, work shifts, trips and manually scheduled coaching sessions. The home
 Checklist is separate: only explicitly created tasks have checkboxes. Quick add
 uses the prefix "task" for a checklist item; untimed calendar entries remain events.
 
@@ -160,7 +159,7 @@ This release passed Node unit and simulated screen/action tests; actual Safari/i
 - [ ] Check the scene/theme at different local times, including night, and after reopening
 - [ ] Log both quick places and a typed one; the typed one is suggested next time
 - [ ] Verify holidays and birthdays show as all-day events, never as checklist tasks.
-- [ ] Add a manual coaching session and a manual checklist task; verify only the session is shown in Calendar.
+- [ ] Add a manual coaching session and a manual checklist task; verify both appear in Calendar, but only the task appears in the checklist.
 - [ ] Check off a gym exercise and confirm its muscles highlight; uncheck it and confirm the highlight clears; switch dates and the seven-day view.
 - [ ] Save and update daily steps; verify a 10,000-step default and independent totals/goals on other dates.
 - [ ] Save a weight and verify it appears immediately in the weight card and history.
@@ -169,7 +168,7 @@ This release passed Node unit and simulated screen/action tests; actual Safari/i
 - [ ] Export to Files, then Restore → Merge: nothing is duplicated
 
 ## Changing the app
-Plain HTML, CSS and JavaScript, no build step. `app.js` screens, `logic.js` dates and recap rules,
+Plain HTML, CSS and JavaScript, no build step. `app.js` screens, `logic.js` dates, `recap.js` annual recaps and daily completion calculations,
 `db.js` storage, `plan.js` gym plan, `art.js` scenery, `styles.css` look.
 After **any** change, raise `VERSION` in `sw.js`, and add new files to its list. The update appears
 after you close and reopen the app (sometimes twice). Test with `node --test tests.mjs`.
@@ -206,3 +205,14 @@ Do not put personal details in the code, because the repository is public.
   The optional target is saved in local settings and included in backups.
 - Calories are ordinary local records and included in JSON backups. Existing
   records, database identity, and data format version are retained.
+
+## Daily completion bar
+The bar immediately beneath the lake tracks water only before January 4, 2027. On and after that date it combines water progress, daily steps, checked gym exercises on scheduled workout days, and each actual checklist task due or carried forward to today. Rest days omit gym, and calendar events, birthdays and holidays never count as tasks. When a calorie reference is configured, the bar also displays food logging and a neutral below/at/above-target comparison; completing food logging is not based on eating less or restricting intake. Each target or scheduled workout contributes one unit, each checklist task one unit, and progress toward water, steps and gym is fractional. Bar values update as records are added or edited and reset at local midnight.
+Annual totals are calculated only after unlock and only from locally saved records. Averages use logged days/nights, not assumed missing values. Historical goal changes are not reconstructed; step goals are counted where a goal was saved with that record. Trip days are scheduled calendar days, not evidence of actual travel. Weigh-in change is descriptive. No data migration or new storage is required.
+
+## Weekly Calendar
+- Calendar displays Monday through Sunday as a single compact vertical agenda, with previous/next-week navigation and a Today shortcut. Select a date or use its plus button, then add an Event, Work shift, Soccer session, or Task.
+- Drag an item's six-dot handle to another day. Tapping the handle instead opens a date picker. Multi-day events and trips preserve their duration when moved. Recurring events, public holidays and birthdays are fixed (edit the series directly if needed).
+- Work is an event with optional start/end times and location, never a checklist task. Calendar soccer entries are the same U11 or U13 coaching practice/game records shown in Coaching; moving or editing one updates both views, not a copy.
+- Overdue unfinished checklist tasks appear on today's date automatically, even if Horizon was closed for days. Completing a task records its effective date; only Home's checklist changes completion. Pending items can be moved to today or a future date. Calendar events do not get checked off.
+- The old Calendar goals panel is hidden; previously saved goal records remain in backups. No database migration or deletion is required.

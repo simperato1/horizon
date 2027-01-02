@@ -17,9 +17,9 @@ export const MONTHS = ['January','February','March','April','May','June','July',
 
 // A month's total is revealed once the device-local month has ended.
 export const monthClosed = (year, month, now) => now >= new Date(year, month + 1, 1);
-// A year's recap unlocks at local midnight on January 1 of the following year.
+// A year's recap first unlocks at device-local midnight on December 31.
 export const FIRST_WRAPPED_YEAR = 2027;
-export const yearUnlocked = (year, now) => year >= FIRST_WRAPPED_YEAR && now >= new Date(year + 1, 0, 1);
+export const yearUnlocked = (year, now) => Number.isInteger(year) && year >= FIRST_WRAPPED_YEAR && now >= new Date(year, 11, 31);
 
 export const cleanPlace = (s) => s.trim().replace(/\s+/g, ' ');
 export function placeList(entries) {
@@ -160,6 +160,39 @@ export const birthdayId = (title,date) => 'birthday:'+date.slice(5)+'|'+cleanPla
 export function eventOccursOn(event,date) {
   if(event.repeatYearly&&event.kind==='event')return date>=event.date&&date.slice(5)===event.date.slice(5);
   return event.date===date||event.date<date&&!!event.end&&date<=event.end;
+}
+// Pending checklist tasks show on their due date or today's local date,
+// whichever is later. No duplicate records or background timers are required.
+export const isChecklistTask = r => r?.type==='item'&&r.kind==='task'&&!isImportedCalendar(r)&&!['holiday','birthday'].includes(r.category);
+export function taskDate(r,today) {
+  return isChecklistTask(r)&&!r.done&&r.date<today?today:r.date;
+}
+export function calendarRecordsOn(records,date,today) {
+  return records.filter(r=>{
+    if(isChecklistTask(r))return taskDate(r,today)===date;
+    if(r.type==='item'&&r.kind==='event'&&!isImportedCalendar(r))return eventOccursOn(r,date);
+    if(r.type==='coach'&&!r.sourceEventId)return r.date===date;
+    if(r.type==='trip')return r.start<=date&&date<=(r.end||r.start);
+    return false;
+  });
+}
+export const calendarMovable = r => !!r&&(isChecklistTask(r)||
+  r.type==='item'&&r.kind==='event'&&!isImportedCalendar(r)&&!r.repeatYearly&&!['holiday','birthday'].includes(r.category)||
+  r.type==='coach'&&!r.sourceEventId||r.type==='trip');
+export function moveCalendarRecord(r,origin,target,today) {
+  if(!calendarMovable(r)||!isDate(origin)||!isDate(target)||!isDate(today))return null;
+  if(!calendarRecordsOn([r],origin,today).length)return null;
+  if(isChecklistTask(r)) {
+    if(!r.done&&target<today)return null;
+    return {...r,date:target};
+  }
+  const offset=Math.round((Date.parse(target+'T00:00:00Z')-Date.parse(origin+'T00:00:00Z'))/864e5);
+  if(r.type==='trip')return {...r,start:addDays(r.start,offset),end:r.end?addDays(r.end,offset):''};
+  return {...r,date:addDays(r.date,offset),...(r.end?{end:addDays(r.end,offset)}:{})};
+}
+export function completeTask(r,today) {
+  if(!isChecklistTask(r))return null;
+  return {...r,date:taskDate(r,today),done:!r.done};
 }
 // One-time upgrade: remove old imported schedule entries, but preserve birthdays
 // as yearly events, all manually entered records, and separate coaching notes.

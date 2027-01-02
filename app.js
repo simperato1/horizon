@@ -4,9 +4,10 @@ import { lakeScene, canoeResting, banner, pitch, body, glass } from './art.js';
 import { workoutFor, MUSCLES, trainedMuscles } from './plan.js';
 import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
+import { dailyProgress, annualRecap, archivedYears, revealDay } from './recap.js';
 
-const APP_RELEASE = '30';
-const RECAP_SLIDE_COUNT = 11;
+const APP_RELEASE = '31';
+const RECAP_SLIDE_COUNTS = {log:11,annual:12};
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
   const el=document.querySelector('#update-status');
@@ -43,7 +44,7 @@ async function checkForUpdates(manual=false){
 
 const DEFAULTS = { calorieGoal:null, name: '', waterGoal: 80, cup: 12, places: ['Home'], startLb: null, startDate: '', goalLb: null, goalDate: '', stepGoal: L.DEFAULT_STEP_GOAL, lastBackup: '' };
 let S = { ...DEFAULTS }, R = [];
-const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, calMode: 'week', q: '', money: null, lake: null, lakeDay: null, wrapStep: 0, coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, pageMotion: null };
+const ui = { view: 'today', days: {}, fill: null, sheet: null, day: null, month: null, year: null, q: '', money: null, lake: null, lakeDay: null, wrapStep: 0, recapYear: null, recapKind: 'log', recapBack: 'logs', coachTeam: 'All', muscleDays: 1, openTrips: new Set(), logNotSolid: false, pageMotion: null };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const now = () => new Date();
@@ -133,9 +134,10 @@ const notSolidToggle = () => `<button type="button" class="log-consistency" data
 const covers = (a, b, d) => a === d || (a < d && !!b && d <= b);
 const tripsOn = (d) => of('trip').filter((t) => covers(t.start, t.end, d));
 const tripRow = (t) => row(`✈️ ${esc(t.name)}`, `${nice(t.start)}${t.end ? ' – ' + nice(t.end) : ''}`, 'editTrip', t.id);
-const itemsOn = (d) => of('item').filter(i=>!L.isImportedCalendar(i)&&L.eventOccursOn(i,d)).sort((a, b) => (b.priority - a.priority) || (a.time || '99').localeCompare(b.time || '99'));
+const itemsOn = d => L.calendarRecordsOn(R,d,today()).filter(i=>i.type==='item').sort((a,b)=>(b.priority-a.priority)||(a.time||'99').localeCompare(b.time||'99'));
 const coachesOn = d=>of('coach').filter(c=>!c.sourceEventId&&c.date===d);
-const eventRow = i=>row((i.category==='birthday'?'🎂 ':i.category==='holiday'?'':'')+esc(i.title),clock(i.time)||'All day','editItem',i.id);
+const eventTime = i=>i.time?(clock(i.time)+(i.endTime?' – '+clock(i.endTime):'')):'All day';
+const eventRow = i=>row((i.category==='birthday'?'🎂 ':i.category==='work'&&i.title!=='Work'?'Work · ':'')+esc(i.title),eventTime(i),'editItem',i.id);
 const coachEventRow = c=>row('⚽ '+esc(c.team?c.team+' · '+(c.title||c.kind):c.title||c.kind),clock(c.time)||'All day','editCoach',c.id);
 const taskRow = (i) => `<div class="item"><button class="tick${i.done ? ' on' : ''}" data-a="done" data-id="${esc(i.id)}" aria-label="${i.done ? 'Mark not done' : 'Mark done'}">${i.done ? '✓' : ''}</button>${row(`${i.priority ? '★ ' : ''}${esc(i.title)}`, clock(i.time), 'editItem', i.id)}</div>`;
 
@@ -165,7 +167,7 @@ function dashboard(d, oz) {
   const items = itemsOn(d), tasks = items.filter((i) => i.kind === 'task'), pending = tasks.filter((i) => !i.done);
   const events = items.filter((i) => i.kind === 'event').slice().sort((a,b)=>(a.time || '').localeCompare(b.time || ''));
   const coaches = coachesOn(d).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
-  const futureTasks=of('item').filter(i=>!L.isImportedCalendar(i)&&i.kind==='task'&&!i.done&&i.date>d).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const futureTasks=of('item').filter(i=>L.isChecklistTask(i)&&!i.done&&i.date>d).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const trips = tripsOn(d), upcoming = of('trip').filter((t)=>t.start>d).sort((a,b)=>a.start.localeCompare(b.start))[0];
   const workout = workoutFor(d);
   const gymDone = byId('gym-'+d)?.done || [];
@@ -191,7 +193,6 @@ function dashboard(d, oz) {
     <div class="dash-title"><span><b>Checklist</b></span><small>${tasks.length-pending.length}/${tasks.length} done</small></div>
     ${[...pending,...tasks.filter(i=>i.done)].map(taskRow).join('')||'<p class="subtle-empty">No tasks for today.</p>'}
     <button class="mini-link add-agenda" data-a="addTask">+ Task</button>
-    ${pending.length?`<button class="link" data-a="tomorrow" data-v="${d}">Move unfinished tasks to tomorrow</button>`:''}
     ${futureTasks.length?`<details><summary>Upcoming tasks (${futureTasks.length})</summary>${futureTasks.map(i=>row(esc(i.title),nice(i.date),'editItem',i.id)).join('')}</details>`:''}
   </div>
   <div class="overview-tiles">
@@ -211,13 +212,31 @@ function heroView(){
   const canoe={phase:Date.now()/1000,night:canoeResting(now())};
   return `<div class="hero" id="s-today">${lakeScene(progress,previous,canoe)}<div class="hero-shade"></div><div class="hero-text"><div class="brandline"><span class="wordmark">HORIZON</span><button class="hero-settings" data-a="go" data-v="settings" aria-label="Settings">${icon('settings')}</button></div><div class="hero-date">${nice(d, { weekday:'long',month:'long',day:'numeric' })}</div><h1 id="hero-greeting">${esc(greeting(now()))}</h1><button class="pill" data-a="sectionToday" data-v="water">${icon('water')} <b>${oz}</b> <span>of ${S.waterGoal} oz</span></button></div></div>`;
 }
+function dailyTaskBar(){
+  const progress=dailyProgress(R,S,today());
+  return `<section class="daily-task-bar card" aria-label="Daily task progress">
+    <div class="daily-task-heading"><b>Daily progress</b><strong>${progress.percent}%</strong></div>
+    <div class="daily-task-track" role="progressbar" aria-label="Today's combined completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.percent}"><span style="width:${progress.fraction*100}%"></span></div>
+    <div class="daily-task-parts">${progress.parts.map(p=>{
+      const compact=n=>n>=1000?number(n/1000)+'k':number(n);
+      const detail=p.key==='calories'?p.status:p.key==='water'?number(p.current)+'/'+number(p.total)+' oz':p.key==='steps'?compact(p.current)+'/'+compact(p.total):p.current+'/'+p.total;
+      const destination=p.key==='steps'?'gym':p.key==='tasks'?'today':p.key;
+      const symbol=p.fraction>=1?'✓':'';
+      return `<button class="daily-part ${p.fraction>=1?'complete':''}" data-a="${p.key==='tasks'?'dailyTasks':'sectionToday'}" data-v="${destination}" aria-label="${p.label}: ${esc(detail)}"><span>${p.label}${symbol?' <i aria-hidden="true">'+symbol+'</i>':''}</span><small>${esc(detail)}</small></button>`;
+    }).join('')}</div>
+  </section>`;
+}
+const yearRevealCard=(kind,year)=>`<button class="wrapcard reveal-card" data-a="wrapped" data-kind="${kind}" data-y="${year}"><b>${kind==='annual'?year+' in Horizon':year+' Log Wrapped'} ✨</b><small>Tap to reveal</small></button>`;
+function recapArchive(){
+  const years=archivedYears(R,now());
+  return years.length?`<details class="card recap-archive"><summary>Year-end archive</summary><div class="recap-archive-years">${years.map(y=>`<div class="recap-archive-year"><b>${y}</b><div><button class="mini-link" data-a="wrapped" data-kind="annual" data-y="${y}">Horizon recap ›</button><button class="mini-link" data-a="wrapped" data-kind="log" data-y="${y}">Log recap ›</button></div></div>`).join('')}</div></details>`:'';
+}
 V.today = () => {
   const d=today(),oz=waterToday();
   return `<div class="stack home-stack">
 <button id="weigh-reminder" class="weigh-reminder" data-a="go" data-v="gym" ${L.weighInDue(R,now())?'':'hidden'}><span class="weigh-reminder-dot" aria-hidden="true">!</span><span><b>Monday weigh-in</b><small>Time to log your morning weight</small></span><span aria-hidden="true">›</span></button>
+${revealDay(now())?yearRevealCard('annual',now().getFullYear()):''}
 ${dashboard(d,oz)}
-${now().getMonth() === 0 && lastYearReady() ? `<button class="tile plum wide" data-a="wrapped" data-y="${now().getFullYear()-1}"><b>Your ${now().getFullYear()-1} Wrapped is ready ✨</b><small>Tap to reveal</small></button>` : ''}
-${overdue().length ? `<button class="tile wide" data-a="roll">Move ${overdue().length} unfinished task(s) to today</button>` : ''}
 </div>`;
 };
 function pageTabs(){
@@ -227,13 +246,16 @@ function pageTabs(){
   <button class="page-nav-next" data-a="shiftSection" data-v="1" aria-label="Next section" ${i===pageIds.length-1?'disabled':''}>›</button></div>`;
 }
 function shell(){
-  if(ui.view==='wrapped')return V.wrapped();
+  if(ui.view==='wrapped'){
+    if(L.yearUnlocked(ui.recapYear,now()))return V.wrapped();
+    ui.view=ui.recapBack==='settings'?'settings':ui.recapBack==='today'?'today':'logs';
+  }
   const [id,,title]=PAGE_TABS.find(([key])=>key===ui.view)||PAGE_TABS[0];
   ui.day=ui.days[id]||null;
   const panel=V[id]();
   ui.day=null;
   const heading=id==='today'?'':`<header class="section-title">${icon(id)}<h2>${title}</h2>${id==='travel'?'<button class="trip-add" data-a="addTrip" aria-label="Add trip">+</button>':''}</header>`;
-  return `${heroView()}${pageTabs()}<section class="part horizon-page ${ui.pageMotion?'enter-'+ui.pageMotion:''}" id="section-content" data-sec="${id}" aria-label="${title}">${heading}${panel}</section>`;
+  return `${heroView()}${dailyTaskBar()}${pageTabs()}<section class="part horizon-page ${ui.pageMotion?'enter-'+ui.pageMotion:''}" id="section-content" data-sec="${id}" aria-label="${title}">${heading}${panel}</section>`;
 }
 const tripDates = t => {
   const fmt={month:'short',day:'numeric',year:'numeric'};
@@ -249,9 +271,7 @@ V.travel = () => {
   const past=trips.filter(t=>(t.end||t.start)<d).reverse();
   return `<div class="trip-stack">${list.map(t=>tripFold(t,d)).join('')||'<p class="subtle-empty trip-empty">No upcoming trips.</p>'}${past.length?`<details class="trip-archive" data-trip-fold="archive" ${ui.openTrips.has('archive')?'open':''}><summary>Past trips (${past.length})</summary><div class="trip-stack">${past.map(t=>tripFold(t,d)).join('')}</div></details>`:''}</div>`;
 };
-const overdue = () => of('item').filter((i) => !L.isImportedCalendar(i)&&i.kind === 'task' && !i.done && i.date < today());
 
-const lastYearReady = () => of('poop').some((e) => e.date.startsWith(`${now().getFullYear() - 1}-`) && +e.date.slice(0, 4) >= 2027);
 
 V.water = () => {
   const d = ui.day || today();
@@ -278,8 +298,6 @@ V.logs = () => {
   const list = all.filter((e) => e.date.startsWith(prefix)).sort(newest);
   const years = [...new Set([2027, now().getFullYear(), ...all.map((e) => +e.date.slice(0, 4))])].sort();
   const closed = L.monthClosed(y, m, now());
-  // In a new year, point the recap card at last year until another year is chosen.
-  const wy = Math.max(L.FIRST_WRAPPED_YEAR, ui.year ?? (lastYearReady() ? now().getFullYear() - 1 : y));
   return `${head('Log', 'today')}<div class="stack">
 <div class="log-consistency-line">${notSolidToggle()}</div>
 <div class="quick">${S.places.map((p) => `<button data-a="poop" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>
@@ -288,20 +306,20 @@ V.logs = () => {
 <div class="pager"><select data-c="month" aria-label="Month">${L.MONTHS.map((n, i) => `<option value="${i}" ${i === m ? 'selected' : ''}>${n}</option>`).join('')}</select><select data-c="year" aria-label="Year">${years.map((v) => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select><button data-a="addPoop">+ Missed one</button></div>
 <section class="card">${list.map(logHistoryRow).join('') || empty('No entries this month.')}
 <div class="seal">${closed ? `<b>${L.MONTHS[m]} total: ${list.length}</b>` : `${L.MONTHS[m]}’s total unseals when the month ends`}</div></section>
-<button class="wrapcard" data-a="wrapped" data-y="${wy}"><b>${wy} Wrapped ${L.yearUnlocked(wy, now()) ? '✨' : '🔒'}</b><small>${L.yearUnlocked(wy, now()) ? 'Tap to reveal' : `Opens January 1, ${wy + 1}`}</small></button>
+${revealDay(now())&&y===now().getFullYear()?yearRevealCard('log',y):''}
 ${all.length ? '<button class="link" data-a="rename">Fix a place spelling</button>' : ''}</div>`;
 };
 const chips = () => L.suggest(of('poop'), ui.q).filter((n) => !S.places.includes(n)).map((n) => `<button data-a="fill" data-v="${esc(n)}">${esc(n)}</button>`).join('');
 
-V.wrapped = () => {
-  const y = Math.max(L.FIRST_WRAPPED_YEAR, ui.year ?? now().getFullYear());
-  const w = L.wrapped(of('poop'), y, now());
-  if (!w) return `${head(`${y} Wrapped`,'logs')}<div class="stack"><div class="sealed-recap"><div class="lock-mark" aria-hidden="true">◈</div><small>HORIZON · ${y}</small><h2>Your year is still unfolding.</h2><p>Come back January 1, ${y+1} for the reveal.</p><button class="primary" data-a="go" data-v="logs">Back to Log</button></div></div>`;
-  if (!w.total) return `${head(`${y} Wrapped`,'logs')}<div class="stack"><div class="card center">${empty(`No entries were logged in ${y}.`)}</div></div>`;
-  const slide=(k,big,sub,theme)=>`<article class="recap-slide ${theme}"><div class="recap-art" aria-hidden="true"></div><small>${k}</small><strong>${big}</strong><p>${sub}</p></article>`;
-  const bars=(vals,names)=>`<div class="recap-bars">${vals.map((v,i)=>`<div class="recap-bar"><div><b>${v}</b><span style="height:${v/Math.max(1,...vals)*140}px"></span></div><small>${names[i]}</small></div>`).join('')}</div>`;
+const storySlide=(k,big,sub,theme)=>`<article class="recap-slide ${theme}"><div class="recap-art" aria-hidden="true"></div><small>${k}</small><strong>${big}</strong><p>${sub}</p></article>`;
+const storyBars=(vals,names)=>`<div class="recap-bars">${vals.map((v,i)=>`<div class="recap-bar"><div><b>${v}</b><span style="height:${v/Math.max(1,...vals)*140}px"></span></div><small>${names[i]}</small></div>`).join('')}</div>`;
+function logRecapCards(y){
+  const w=L.wrapped(of('poop'),y,now());
+  if(!w)return [];
+  const slide=storySlide,bars=storyBars;
+  if(!w.total)return [slide('Your year','0','No logs were recorded in '+y+'.','recap-sunset')];
   const topN=w.places[0].n, topPlaces=w.places.filter(p=>p.n===topN);
-  const cards=[
+  return [
     slide('Your year',w.total,'logs in '+y,'recap-sunset'),
     `<article class="recap-slide recap-ocean"><small>Month by month</small><h2>A whole year of little moments.</h2>${bars(w.months,L.MONTHS.map(n=>n.slice(0,3)))}</article>`,
     slide('Busiest month',esc(w.busiestMonth.names.join(' + ')),`${w.busiestMonth.max} logged${w.busiestMonth.names.length>1?' each (tie)':''}`,'recap-violet'),
@@ -314,24 +332,76 @@ V.wrapped = () => {
     slide('Longest quiet stretch',`${w.longestGap} days`,'Between logged days (only counts what you logged).','recap-violet'),
     slide('Not solid',w.notSolid,'entries marked not solid in '+y,'recap-rose'),
   ];
-  const i=Math.min(cards.length-1,ui.wrapStep);
-  return `<div class="recap-screen"><header class="recap-head"><button class="mini-link" data-a="go" data-v="logs">‹ Log</button><b>Horizon · ${y} Wrapped</b><span>${i+1}/${cards.length}</span></header><div class="story-progress" aria-label="Slide ${i+1} of ${cards.length}">${cards.map((_,j)=>`<span class="${j<=i?'filled':''}"></span>`).join('')}</div><div id="recap-stage" aria-live="polite">${cards[i]}</div><div class="story-controls"><button data-a="wrapStep" data-v="-1" ${i===0?'disabled':''}>‹ Previous</button>${i<cards.length-1?`<button class="primary" data-a="wrapStep" data-v="1">Next ›</button>`:`<button class="primary" data-a="go" data-v="logs">Done ✓</button>`}</div>${i===cards.length-1?'<button class="link" data-a="wrapStep" data-v="-10">Replay</button>':''}</div>`;
+}
+const metric=(label,value)=>`<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+const recapMetricCard=(title,big,description,metrics,theme,extra='')=>`<article class="recap-slide annual-slide ${theme}"><div class="recap-art" aria-hidden="true"></div><small>${esc(title)}</small><strong>${esc(big)}</strong><p>${esc(description)}</p>${metrics.length?`<div class="recap-metrics">${metrics.map(([label,value])=>metric(label,value)).join('')}</div>`:''}${extra}</article>`;
+function annualCards(y){
+  const a=annualRecap(R,y,now());
+  if(!a)return [];
+  const n=v=>v===null?'—':number(v);
+  const m=recapMetricCard;
+  const sleepTime=a.sleep.minutesAverage===null?'—':L.sleepDuration(Math.round(a.sleep.minutesAverage));
+  const weightChange=a.weight.change===null?'—':(a.weight.change>0?'+':'')+n(a.weight.change)+' lb';
+  const rows=a.coaching.teams.map(t=>[t.team,t.games+' games · '+t.practices+' practices']);
+  const tripPlaces=a.travel.places.length?a.travel.places.slice(0,4).join(' · ')+(a.travel.places.length>4?' + '+(a.travel.places.length-4)+' more':''):'No trips recorded';
+  return [
+    m('Your year in Horizon',String(y),'A look back at your own records.',[['Days with tracker entries',n(a.activeDays)+' / '+a.days],['Day-to-day data','All stored on your device']],'recap-sunset'),
+    m('Water',n(a.water.total)+' oz','Total water logged',[['Days logged',n(a.water.days)],['Average on logged days',a.water.average===null?'—':n(a.water.average)+' oz'],['Equivalent gallons',n(a.water.gallons)],['Water entries',n(a.water.entries)]],'recap-ocean'),
+    m('Steps',n(a.steps.total),'Steps recorded',[['Days logged',n(a.steps.days)],['Average on logged days',n(a.steps.average)],['Recorded goals reached',n(a.steps.goalDays)+' / '+n(a.steps.goalRecords)]],'recap-violet'),
+    m('Gym',n(a.gym.days),'Days with checked or logged exercise',[['Full scheduled workouts',n(a.gym.full)],['Exercises checked',n(a.gym.checks)],['Extra exercise entries',n(a.gym.extra)]],'recap-rose'),
+    m('Weigh-ins',n(a.weight.count),'Recorded weigh-ins',[['First recorded weight',a.weight.first===null?'—':n(a.weight.first)+' lb'],['Last recorded weight',a.weight.last===null?'—':n(a.weight.last)+' lb'],['Change between recorded weights',weightChange]],'recap-violet'),
+    m('Sleep',sleepTime,'Average duration for nights with time logged',[['Nights recorded',n(a.sleep.nights)],['Average score',a.sleep.scoreAverage===null?'—':n(a.sleep.scoreAverage)+' / 100'],['Nights with duration',n(a.sleep.timed)],['Nights with score',n(a.sleep.scores)]],'recap-ocean'),
+    m('Calories',n(a.calories.entries),'Food entries recorded',[['Days with entries',n(a.calories.days)],['Total intake logged',n(a.calories.total)+' kcal'],['Average on logged days',a.calories.average===null?'—':n(a.calories.average)+' kcal']],'recap-sunset'),
+    m('Calendar & tasks',n(a.plan.done)+' / '+n(a.plan.tasks),'Checklist tasks completed',[['Calendar events',n(a.plan.events)],['Work shifts',n(a.plan.work)],['Scheduled work time',L.sleepDuration(a.plan.workMinutes)],['Birthdays & holidays',n(a.plan.birthdays+a.plan.holidays)]],'recap-violet'),
+    m('Coaching',n(a.coaching.total),'Sessions recorded',[['Games',n(a.coaching.games)],['Practices',n(a.coaching.practices)],...rows],'recap-ocean'),
+    m('Trips',n(a.travel.trips),'Trips on your calendar',[['Scheduled trip days',n(a.travel.days)],['Places',tripPlaces]],'recap-rose'),
+    m('Money',usd(a.money.net),'Net recorded income minus expenses',[['Income',usd(a.money.income)],['Expense',usd(a.money.expense)],['Transactions',n(a.money.entries)],...(a.money.categories.length?[['Top expense category',a.money.categories[0][0]+' · '+usd(a.money.categories[0][1])]]:[])],'recap-violet'),
+    m('Log',n(a.log.total),'Entries recorded',[['Days logged',n(a.log.days)],['Different places',n(a.log.places)]],'recap-sunset',`<button class="primary annual-log-link" data-a="wrapped" data-kind="log" data-y="${y}">Open detailed Log Wrapped ›</button>`),
+  ];
+}
+V.wrapped = () => {
+  const y=ui.recapYear,kind=ui.recapKind,back=ui.recapBack;
+  if(!L.yearUnlocked(y,now()))return '';
+  const cards=kind==='annual'?annualCards(y):logRecapCards(y);
+  const i=Math.max(0,Math.min(cards.length-1,ui.wrapStep));
+  const title=kind==='annual'?`Horizon · ${y} recap`:`Horizon · ${y} Wrapped`;
+  const backLabel=back==='settings'?'Settings':back==='today'?'Home':'Log';
+  return `<div class="recap-screen"><header class="recap-head"><button class="mini-link" data-a="go" data-v="${back}">‹ ${backLabel}</button><b>${title}</b><span>${i+1}/${cards.length}</span></header><div class="story-progress" aria-label="Slide ${i+1} of ${cards.length}">${cards.map((_,j)=>`<span class="${j<=i?'filled':''}"></span>`).join('')}</div><div id="recap-stage" aria-live="polite">${cards[i]}</div><div class="story-controls"><button data-a="wrapStep" data-v="-1" ${i===0?'disabled':''}>‹ Previous</button>${i<cards.length-1?`<button class="primary" data-a="wrapStep" data-v="1">Next ›</button>`:`<button class="primary" data-a="go" data-v="${back}">Done ✓</button>`}</div>${i===cards.length-1&&cards.length>1?'<button class="link" data-a="wrapStep" data-v="-100">Replay</button>':''}</div>`;
 };
 
+const calendarAdds = d => `<div class="week-add-actions"><button data-a="addEvent" data-d="${d}">+ Event</button><button data-a="addWork" data-d="${d}">+ Work</button><button data-a="addCoach" data-d="${d}">+ Soccer</button><button data-a="addTask" data-d="${d}">+ Task</button></div>`;
+function calendarLabel(r) {
+  if(r.type==='trip')return {kind:'trip',label:r.name,detail:'Trip',action:'editTrip'};
+  if(r.type==='coach')return {kind:'soccer',label:(r.team?r.team+' · ':'')+(r.opponent||r.title||r.kind||'Session'),detail:(r.kind==='Match'?'Game':r.kind||'Session')+(r.time?' · '+clock(r.time):''),action:'editCoach'};
+  if(L.isChecklistTask(r))return {kind:'task',label:r.title,detail:(r.done?'Complete':r.date<today()?'Carried forward':'Task')+(r.time?' · '+clock(r.time):''),action:'editItem'};
+  const kind=r.category==='work'?'work':r.category==='holiday'||r.category==='birthday'?'holiday':'event';
+  return {kind,label:r.title,detail:(kind==='work'?'Work · ':kind==='holiday'?(r.category==='birthday'?'Birthday · ':'Holiday · '):'')+eventTime(r),action:'editItem'};
+}
+function weekEntry(r,d) {
+  const {kind,label,detail,action}=calendarLabel(r);
+  const done=kind==='task'&&r.done;
+  const movable=L.calendarMovable(r);
+  return `<div class="week-entry kind-${kind}${done?' task-done':''}">
+    <button class="week-entry-main" data-a="${action}" data-id="${esc(r.id)}"><span class="week-entry-mark" aria-hidden="true">${done?'✓':kind==='task'?'○':'•'}</span><span class="week-entry-copy"><b>${esc(label||'Untitled')}</b><small>${esc(detail)}</small></span></button>
+    ${movable?`<button class="week-drag" data-drag-id="${esc(r.id)}" data-origin="${d}" data-title="${esc(label||'Entry')}" data-a="calendarMoveSheet" data-id="${esc(r.id)}" aria-label="Move ${esc(label||'entry')}"><svg viewBox="0 0 16 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="6" r="1.5"/><circle cx="11" cy="6" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="11" cy="12" r="1.5"/><circle cx="5" cy="18" r="1.5"/><circle cx="11" cy="18" r="1.5"/></svg></button>`:''}
+  </div>`;
+}
 V.plan = () => {
-  const d = ui.day || today(), month = ui.calMode === 'month';
-  let start = L.monday(d), n = 7;
-  if (month) { start = L.monday(d.slice(0, 8) + '01'); n = 42; }
-  const cells = Array.from({ length: n }, (_, i) => L.addDays(start, i));
-  const items = itemsOn(d).filter(i=>i.kind==='event'), coaches=coachesOn(d), trips=tripsOn(d);
-  const scheduled=[...items.map(i=>({time:i.time||'',html:eventRow(i)})),...coaches.map(c=>({time:c.time||'',html:coachEventRow(c)}))].sort((a,b)=>a.time.localeCompare(b.time));
-  return `${head(nice(d, { month: 'long', year: 'numeric' }), 'today')}<div class="stack">
-<div class="calendar-month-label">${nice(d,{month:'long',year:'numeric'})}</div><div class="pager"><button data-a="step" data-v="-1" aria-label="Previous">‹</button><button data-a="calMode">${month ? 'Week view' : 'Month view'}</button><button data-a="jumpToday">Today</button><button data-a="step" data-v="1" aria-label="Next">›</button></div>
-<div class="cal">${'MTWTFSS'.split('').map((c) => `<small>${c}</small>`).join('')}${cells.map((c) => `<button data-a="pick" data-v="${c}" aria-label="${nice(c)}" class="${c === d ? 'sel' : ''} ${month && c.slice(0, 7) !== d.slice(0, 7) ? 'dim' : ''}">${+c.slice(8)}${itemsOn(c).some(i=>i.kind==='event') || tripsOn(c).length || coachesOn(c).length ? '<i></i>' : ''}</button>`).join('')}</div>
-<section class="card"><div class="title"><span>${nice(d)}</span></div>${trips.map(tripRow).join('')}${scheduled.map(x=>x.html).join('') || (trips.length ? '' : empty('A free day.'))}</section>
-<button class="primary" data-a="addEvent">+ Event</button>
-<section class="card"><div class="title"><span>Goals</span><button data-a="addGoal">+ Add</button></div>
-${of('goal').map((g) => `<div class="goal">${row(`<b>${esc(g.title)}</b>`, g.date ? 'by ' + nice(g.date) : '', 'editGoal', g.id)}<progress max="${g.milestones.length || 1}" value="${g.milestones.filter((m) => m.done).length}"></progress>${g.milestones.map((m, i) => check(m.done, esc(m.t), '', 'milestone', `data-id="${esc(g.id)}" data-v="${i}"`)).join('')}</div>`).join('') || empty('Add a goal and break it into milestones.')}</section></div>`;
+  const d=ui.day||ui.days.plan||today(), start=L.monday(d),end=L.addDays(start,6);
+  const cells=Array.from({length:7},(_,i)=>L.addDays(start,i));
+  const range=nice(start,{month:'short',day:'numeric'})+' – '+nice(end,{month:'short',day:'numeric',year:'numeric'});
+  return `<div class="stack weekly-calendar">
+    <div class="week-heading"><button class="week-arrow" data-a="step" data-v="-1" aria-label="Previous week">‹</button><div><b>${range}</b><button class="mini-link week-today" data-a="jumpToday">Today</button></div><button class="week-arrow" data-a="step" data-v="1" aria-label="Next week">›</button></div>
+    <div class="week-add-panel card"><small>Add to ${nice(d,{weekday:'short',month:'short',day:'numeric'})}</small>${calendarAdds(d)}</div>
+    <div class="week-board card" aria-label="Full week calendar">${cells.map(c=>{
+      const records=L.calendarRecordsOn(R,c,today()).slice().sort((a,b)=>(a.time||'').localeCompare(b.time||'')||String(a.title||a.name||'').localeCompare(String(b.title||b.name||'')));
+      return `<section class="week-day${c===d?' selected':''}${c===today()?' is-today':''}" data-week-day="${c}">
+        <div class="week-day-label"><button data-a="pick" data-v="${c}" aria-label="Select ${nice(c)}" aria-pressed="${c===d}"><small>${nice(c,{weekday:'short'})}</small><strong>${+c.slice(8)}</strong></button><button class="week-day-add" data-a="calendarAdd" data-d="${c}" aria-label="Add entry on ${nice(c)}">+</button></div>
+        <div class="week-day-entries">${records.map(r=>weekEntry(r,c)).join('')||'<span class="week-free">—</span>'}</div>
+      </section>`;
+    }).join('')}</div>
+    <small class="week-hint">Drag the grip to another day, or tap it to choose a date.</small>
+  </div>`;
 };
 
 const number = n => new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(n);
@@ -466,6 +536,7 @@ V.settings = () => `${head('Backup + settings', 'today')}<div class="stack">
 <button class="primary" data-a="export">Export backup</button><label class="file">Restore from a backup<input type="file" accept=".json,application/json" data-c="import"></label></section>
 <details class="card"><summary>Your name, goals and quick places</summary><form class="column" data-f="settings">${settingsFields()}<button class="primary">Save settings</button></form></details>
 <section class="card"><div class="fitness-heading"><span>Horizon version</span><b>${APP_RELEASE}</b></div><p class="note" id="update-status" role="status">${esc(updateStatus)}</p><button class="primary" data-a="checkUpdates">Check for updates</button><button class="mini-link" id="reload-app" data-a="reloadApp" ${updateReady?'':'hidden'}>Reload Horizon</button></section>
+${recapArchive()}
 <button class="link danger" data-a="erase">Erase everything</button></div>`;
 
 const field = (label, name, value, attrs = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
@@ -491,6 +562,7 @@ const FORMS = {
   water: { title: 'Water', fields: [F('Ounces', 'oz', 'number'), F('Date', 'date', 'date'), F('Time', 'time', 'time')], fix: (v) => ({ ...v, oz: +v.oz }) },
   poop: { title: 'Log entry', fields: [F('Place', 'place'), F('Date', 'date', 'date'), F('Time', 'time', 'time'),F('NS','notSolid','checkbox')], fix: (v) => ({ ...v, notSolid:v.notSolid==='yes', place: L.cleanPlace(v.place), ts: new Date(`${v.date}T${v.time}`).toISOString() }) },
   event: { title: 'Calendar event', fields: [F('Title', 'title'), F('Date', 'date', 'date'), F('Time (optional)', 'time', 'time?'),F('End date (optional)','end','date?'),F('Repeat every year','repeat','select',['no','yes'])],fix:(v,o)=>{const {repeat,...r}=v;return {...r,kind:'event',priority:false,done:false,repeatYearly:repeat==='yes',end:repeat==='yes'||v.end<v.date?'':v.end};},show:o=>({...o,repeat:o.repeatYearly?'yes':'no'}) },
+  work: {title:'Work shift',fields:[F('Title','title'),F('Date','date','date'),F('Start time (optional)','time','time?'),F('End time (optional)','endTime','time?'),F('Location (optional)','location','text?')],fix:v=>({...v,kind:'event',category:'work',priority:false,done:false,repeatYearly:false,end:''})},
   task: { title: 'Checklist task', fields:[F('Title','title'),F('Date','date','date'),F('Time (optional)','time','time?'),F('Priority','priority','select',['no','yes'])],fix:(v,o)=>({...v,kind:'task',priority:v.priority==='yes',done:!!o.done}),show:o=>({...o,priority:o.priority?'yes':'no'}) },
   goal: { title: 'Goal', fields: [F('Goal', 'title'), F('Target date (optional)', 'date', 'date?'), F('Milestones, one per line', 'ms', 'area')], fix: (v, o) => ({ title: v.title, date: v.date, milestones: toList(v.ms, o.milestones) }), show: (o) => ({ ...o, ms: lines(o.milestones) }) },
   weight: { title: 'Weigh-in', fields: [F('Pounds', 'lb', 'number'), F('Date', 'date', 'date')], fix: (v) => ({ ...v, lb: +v.lb }) },
@@ -518,9 +590,11 @@ function drawSheet() {
   if (!s) { el.innerHTML = ''; return; }
   const close = '<button type="button" class="link" data-a="close">Cancel</button>';
   if (s.type === 'sections') el.innerHTML = `<div class="panel"><div class="sheet-heading"><h2>All sections</h2><button class="icon-close" data-a="close" aria-label="Close">×</button></div>${sectionMenu()}</div>`;
+  else if(s.type==='calendarAdd')el.innerHTML=`<div class="panel column"><h2>Add · ${nice(s.date)}</h2>${calendarAdds(s.date)}${close}</div>`;
+  else if(s.type==='calendarMove')el.innerHTML=`<form class="panel column" data-f="calendarMove"><h2>Move entry</h2><p class="note">${esc(s.title)}</p>${field('New date','date',s.origin,'type="date" required')}<button class="primary">Move</button>${close}</form>`;
   else if (s.type === 'quick') el.innerHTML = `<div class="panel"><h2>Quick add</h2><form class="inline" data-f="quick"><input name="text" aria-label="Quick add" placeholder="Gym Friday at 5" autocomplete="off" required><button>Next</button></form>
 ${s.parsed ? `<div class="card"><p>${esc(describe(s.parsed))}</p><button class="primary" data-a="confirm">Save</button></div>` : '<p class="note">Try “water 16”, “Dentist tomorrow 1:30pm” or “task buy milk”. Use task for checklist entries.</p>'}
-<div class="quick-menu">${[['addEvent','plan','Event'],['addTask','plan','Task'],['addWater','water','Water'],['addPoop','logs','Log'],['addMoney','money','Money'],['addTrip','travel','Trip'],['addCoach','coaching','Coaching'],['addSleep','sleep','Sleep'],['addCalorie','calories','Calories']].map(([a,k,t])=>`<button data-a="${a}">${icon(k)}${t}</button>`).join('')}</div>${close}</div>`;
+<div class="quick-menu">${[['addEvent','plan','Event'],['addTask','plan','Task'],['addWork','plan','Work'],['addWater','water','Water'],['addPoop','logs','Log'],['addMoney','money','Money'],['addTrip','travel','Trip'],['addCoach','coaching','Coaching'],['addSleep','sleep','Sleep'],['addCalorie','calories','Calories']].map(([a,k,t])=>`<button data-a="${a}">${icon(k)}${t}</button>`).join('')}</div>${close}</div>`;
   else if(s.type==='sleep')el.innerHTML=`<div class="panel"><h2>Sleep</h2>${sleepForm(s.date,true)}${close}</div>`;
   else if (s.type === 'setup') el.innerHTML = `<form class="panel column" data-f="settings"><h2>Welcome to Horizon</h2><p class="note">These stay on this iPhone. You can change them later. Your data is erased if you delete the app, so export backups in Settings.</p>${settingsFields()}<button class="primary">Start</button></form>`;
   else if(s.type==='weightGoals')el.innerHTML=`<form class="panel column" data-f="weightGoals"><h2>Weight goals</h2>${field('Starting weight (lb)','startLb',S.startLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Target weight (lb)','goalLb',S.goalLb??'','type="number" min="1" max="1500" step="0.1" inputmode="decimal"')}${field('Starting date','startDate',S.startDate||today(),'type="date"')}<button class="primary">Save goals</button>${close}</form>`;
@@ -560,32 +634,42 @@ function toggleGym(date,name){
   gymQueue=gymQueue.catch(()=>{}).then(run);
   return gymQueue;
 }
+const selectedEntryDate=b=>b?.dataset?.d||ui.day||(ui.view==='plan'?ui.days.plan:null)||today();
+async function moveWeekEntry(id,origin,target){
+  const old=byId(id);
+  const moved=L.moveCalendarRecord(old,origin,target,today());
+  if(!moved){toast('This entry cannot be moved to that date. Unfinished tasks stay today or later.');return false;}
+  if(origin!==target){await save(moved);ui.days.plan=target;toast('Moved to '+nice(target));}
+  return true;
+}
 const A = {
   go: (b) => go(b.dataset.v),
   shiftSection: b=>shiftSection(Number(b.dataset.v)),
   sectionToday: (b) => { ui.days[b.dataset.v] = null; go(b.dataset.v); },
+  dailyTasks: () => {go('today');document.querySelector('.dashboard .checklist')?.scrollIntoView({behavior:'smooth',block:'start'});},
   openToday: () => { ui.days.plan = null; go('plan'); },
   sections: () => { ui.sheet = {type:'sections'}; drawSheet(); },
   sectionGo: (b) => { ui.sheet=null; drawSheet(); go(b.dataset.v); },
-  wrapped: (b) => { if(+b.dataset.y<L.FIRST_WRAPPED_YEAR)return; ui.year = +b.dataset.y; ui.wrapStep=0; go('wrapped'); },
+  wrapped: (b) => { const y=+b.dataset.y; if(!L.yearUnlocked(y,now()))return; if(ui.view!=='wrapped')ui.recapBack=['today','logs','settings'].includes(ui.view)?ui.view:'today'; ui.recapYear=y;ui.recapKind=b.dataset.kind==='annual'?'annual':'log'; ui.wrapStep=0; go('wrapped'); },
   coachTeam: b => {ui.coachTeam=b.dataset.v;render();},
-  addEvent: () => edit('event',{type:'item',kind:'event',date:ui.day||today(),time:'',end:''}),
-  addTask: () => edit('task',{type:'item',kind:'task',date:ui.day||today(),time:''}),
-  editItem: b => {const i=byId(b.dataset.id);if(i)edit(i.kind==='task'?'task':'event',i);},
-  wrapStep: (b) => { ui.wrapStep = Math.max(0,Math.min(RECAP_SLIDE_COUNT-1,ui.wrapStep+Number(b.dataset.v))); render(); scrollTo({top:0,behavior:'auto'}); },
+  addEvent: b => edit('event',{type:'item',kind:'event',date:selectedEntryDate(b),time:'',end:''}),
+  addWork: b => edit('work',{type:'item',kind:'event',category:'work',title:'Work',date:selectedEntryDate(b),time:'',endTime:''}),
+  addTask: b => edit('task',{type:'item',kind:'task',date:selectedEntryDate(b),time:''}),
+  calendarAdd: b => {ui.sheet={type:'calendarAdd',date:b.dataset.d};drawSheet();},
+  calendarMoveSheet: b => {const r=byId(b.dataset.id);if(!L.calendarMovable(r))return;ui.sheet={type:'calendarMove',id:r.id,origin:b.dataset.origin,title:calendarLabel(r).label};drawSheet();},
+  calendarMove: async b=>{if(await moveWeekEntry(b.dataset.id,b.dataset.origin,b.dataset.d))render();},
+  editItem: b => {const i=byId(b.dataset.id);if(i)edit(L.isChecklistTask(i)?'task':i.category==='work'?'work':'event',L.isChecklistTask(i)?{...i,date:L.taskDate(i,today())}:i);},
+  wrapStep: (b) => { const length=ui.recapKind==='annual'?RECAP_SLIDE_COUNTS.annual:of('poop').some(r=>r.date.startsWith(ui.recapYear+'-'))?RECAP_SLIDE_COUNTS.log:1; ui.wrapStep = Math.max(0,Math.min(length-1,ui.wrapStep+Number(b.dataset.v))); render(); scrollTo({top:0,behavior:'auto'}); },
   undo: () => { const f = undoFn; undoFn = null; $('#toast').hidden = true; f?.(); },
   water: (b) => { const day=b.dataset.d||today(), oz=+b.dataset.v; if(day!==today()) return edit('water',{date:day,time:L.timeKey(now()),oz}); return logWater(oz); },
   toggleNotSolid: () => {ui.logNotSolid=!ui.logNotSolid;render();},
   poop: (b) => logPoop(b.dataset.v),
   fill: (b) => { ui.q = b.dataset.v; $('#place').value = ui.q; $('#chips').innerHTML = chips(); },
   day: (b) => setDay(b, L.addDays(ui.day || today(), +b.dataset.v)),
-  step: (b) => { const d = ui.day || today(), n = +b.dataset.v; if (ui.calMode === 'month') { const x = L.fromKey(d.slice(0, 8) + '01'); x.setMonth(x.getMonth() + n); setDay(b, L.dateKey(x)); } else setDay(b, L.addDays(d, 7 * n)); },
+  step: (b) => {ui.days.plan=L.addDays(ui.days.plan||today(),7*Number(b.dataset.v));render();},
   pick: (b) => setDay(b, b.dataset.v),
-  calMode: () => { ui.calMode = ui.calMode === 'week' ? 'month' : 'week'; render(); },
-  jumpToday: (b) => setDay(b, null),
-  done: async (b) => { const i = byId(b.dataset.id); if(!i||i.kind!=='task'||L.isImportedCalendar(i))return; await save({ ...i, done: !i.done }); render(); },
-  roll: async () => { for (const i of overdue()) await save({ ...i, date: today() }); render(); toast('Moved to today'); },
-  tomorrow: async (b) => { const next = L.addDays(b.dataset.v, 1); for (const i of itemsOn(b.dataset.v).filter((x) => x.kind === 'task' && !x.done)) await save({ ...i, date: next }); render(); toast(`Moved to ${nice(next)}`); },
+  jumpToday: () => {ui.days.plan=null;render();},
+  done: async (b) => {const updated=L.completeTask(byId(b.dataset.id),today());if(!updated)return;await save(updated);render();},
   milestone: (b) => toggle(b.dataset.id, 'milestones', +b.dataset.v),
   drill: (b) => toggle(b.dataset.id, 'drills', +b.dataset.v),
   pack: (b) => toggle(b.dataset.id, 'packing', +b.dataset.v),
@@ -628,7 +712,7 @@ for (const [a, type] of [['Water', 'water'], ['Poop', 'poop'], ['Goal', 'goal'],
 }
 A.addCalorie=b=>edit('calorie',{type:'calorie',name:'',meal:L.CALORIE_MEALS.includes(b?.dataset?.meal)?b.dataset.meal:'Other',date:ui.view==='calories'?(ui.days.calories||today()):today(),time:L.timeKey(now()),calories:''});
 A.addPoop=()=>edit('poop',{date:ui.day||today(),time:L.timeKey(now()),notSolid:ui.logNotSolid});
-A.addCoach=()=>edit('coach',{type:'coach',team:ui.coachTeam==='All'?'':ui.coachTeam,kind:'Practice',date:ui.day||today(),time:'',drills:[]});
+A.addCoach=b=>edit('coach',{type:'coach',team:ui.view==='plan'||ui.coachTeam==='All'?'':ui.coachTeam,kind:'Practice',date:selectedEntryDate(b),time:'',drills:[]});
 async function restore(replace) {
   const { data } = ui.sheet;
   if(data.purpose==='birthday-setup')replace=false;
@@ -680,7 +764,8 @@ const SUBMIT = {
     await save({...old,id:'steps-'+date,type:'steps',date,count:old?.count??null,goal});ui.sheet=null;drawSheet();render();toast('Step goal saved');
   },
   quick: (v) => { const p = L.parseQuick(v.text, now()); if (!p) return toast('Could not read that. Use the full form.'); ui.sheet.parsed = p; drawSheet(); $('#sheet input').value = v.text; },
-  record: async (v) => { const { type, rec } = ui.sheet, def = FORMS[type]; if(type==='coach'&&(!['U11 Premier','U13 Premier'].includes(v.team)||!['Practice','Game','Match'].includes(v.kind)))return toast('Choose one team and a session type'); const val = def.fix ? def.fix(v, rec) : v; let base = rec.id ? rec : { type:rec.type||type }; if(type==='calorie'&&(v.calories===''||!L.validCalorieRecord(val)||val.date>today()))return toast('Enter a food name, valid date, time and whole calorie amount'); if(type==='weight'){if(!Number.isFinite(val.lb)||val.lb<=0||val.lb>1500||val.date>today())return toast('Enter a valid past or current weigh-in');const other=of('weight').find(w=>w.date===val.date&&w.id!==rec.id);if(rec.id&&other)return toast('A weigh-in already exists for this date');if(other)base=other;} await save({ ...base, ...val }); if(type==='poop'&&!rec.id)ui.logNotSolid=false; ui.sheet = null; if (type === 'trip') { ui.days.plan = val.start; } drawSheet(); render(); if (type === 'trip') go('travel'); toast('Saved'); },
+  calendarMove: async v=>{const s=ui.sheet;if(s?.type!=='calendarMove')return;if(await moveWeekEntry(s.id,s.origin,v.date)){ui.sheet=null;drawSheet();render();}},
+  record: async (v) => { const { type, rec } = ui.sheet, def = FORMS[type]; if(type==='coach'&&(!['U11 Premier','U13 Premier'].includes(v.team)||!['Practice','Game','Match'].includes(v.kind)))return toast('Choose one team and a session type'); const val = def.fix ? def.fix(v, rec) : v; let base = rec.id ? rec : { type:rec.type||type }; if(type==='calorie'&&(v.calories===''||!L.validCalorieRecord(val)||val.date>today()))return toast('Enter a food name, valid date, time and whole calorie amount'); if(type==='weight'){if(!Number.isFinite(val.lb)||val.lb<=0||val.lb>1500||val.date>today())return toast('Enter a valid past or current weigh-in');const other=of('weight').find(w=>w.date===val.date&&w.id!==rec.id);if(rec.id&&other)return toast('A weigh-in already exists for this date');if(other)base=other;} const saved=await save({ ...base, ...val }); if(ui.view==='plan'&&['event','task','work','coach'].includes(type))ui.days.plan=L.isChecklistTask(saved)?L.taskDate(saved,today()):saved.date; if(type==='poop'&&!rec.id)ui.logNotSolid=false; ui.sheet = null; if (type === 'trip') { ui.days.plan = val.start; } drawSheet(); render(); if (type === 'trip') go('travel'); toast('Saved'); },
   rename: async (v) => { const to = L.cleanPlace(v.to); if (!to) return; for (const e of of('poop').filter((x) => x.place.toLowerCase() === v.from.toLowerCase())) await save({ ...e, place: to }); await setS({ places: S.places.map((p) => (p === v.from ? to : p)) }); ui.sheet = null; drawSheet(); render(); toast('Renamed'); },
   settings: async (v) => {
     const opt = (x) => (x === '' ? null : +x);
@@ -739,7 +824,7 @@ function syncPageFooter(){
 // the horizontal tab strip, or the Wrapped story. Vertical scrolling stays native.
 let sectionSwipe=null,suppressSectionClickUntil=0;
 document.addEventListener('pointerdown',e=>{
-  if(ui.sheet||ui.view==='wrapped'||!e.isPrimary||e.button!==0||!e.target.closest('#section-content')||e.target.closest('input,select,textarea,[contenteditable]')){sectionSwipe=null;return;}
+  if(ui.sheet||ui.view==='wrapped'||!e.isPrimary||e.button!==0||!e.target.closest('#section-content')||e.target.closest('input,select,textarea,[contenteditable],[data-drag-id]')){sectionSwipe=null;return;}
   sectionSwipe={id:e.pointerId,x:e.clientX,y:e.clientY};
 },{passive:true});
 document.addEventListener('pointerup',e=>{
@@ -749,6 +834,56 @@ document.addEventListener('pointerup',e=>{
   if(dir&&L.adjacentSection(pageIds,ui.view,dir)){suppressSectionClickUntil=Date.now()+350;shiftSection(dir);}
 },{passive:true});
 document.addEventListener('pointercancel',()=>sectionSwipe=null,{passive:true});
+// Touch-friendly calendar drag. Only the grip owns the pointer, leaving the
+// list itself scrollable and normal taps available to edit. Tap/keyboard uses
+// the same move action through a date-picker fallback.
+let weekDrag=null;
+function weekDragHover(state){
+  const cell=document.elementFromPoint(state.x,state.y)?.closest('[data-week-day]')||null;
+  if(cell!==state.cell){state.cell?.classList.remove('drop-target');state.cell=cell;cell?.classList.add('drop-target');}
+  if(state.ghost){state.ghost.style.left=state.x+'px';state.ghost.style.top=state.y+'px';}
+}
+function weekDragTick(){
+  const state=weekDrag;if(!state?.active)return;
+  const edge=76, height=window.innerHeight;
+  const dy=state.y<edge?-Math.ceil((edge-state.y)/7):state.y>height-edge?Math.ceil((state.y-(height-edge))/7):0;
+  if(dy)window.scrollBy(0,dy);
+  weekDragHover(state);
+  state.raf=requestAnimationFrame(weekDragTick);
+}
+function stopWeekDrag(cancel=false){
+  const state=weekDrag;if(!state)return;
+  weekDrag=null;
+  if(state.raf)cancelAnimationFrame(state.raf);
+  state.ghost?.remove();state.cell?.classList.remove('drop-target');state.handle.closest('.week-entry')?.classList.remove('dragging');
+  if(state.handle.hasPointerCapture?.(state.pointer))state.handle.releasePointerCapture(state.pointer);
+  if(state.active){
+    suppressSectionClickUntil=Date.now()+500;
+    const target=state.cell?.dataset.weekDay;
+    if(!cancel&&target&&target!==state.origin)void A.calendarMove({dataset:{id:state.id,origin:state.origin,d:target}});
+  }
+}
+document.addEventListener('pointerdown',e=>{
+  const handle=e.target.closest('[data-drag-id]');
+  if(!handle||ui.view!=='plan'||ui.sheet||!e.isPrimary||e.button!==0)return;
+  weekDrag={handle,pointer:e.pointerId,id:handle.dataset.dragId,origin:handle.dataset.origin,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false};
+  handle.setPointerCapture?.(e.pointerId);
+},{passive:true});
+document.addEventListener('pointermove',e=>{
+  const state=weekDrag;if(!state||state.pointer!==e.pointerId)return;
+  state.x=e.clientX;state.y=e.clientY;
+  if(!state.active&&Math.hypot(state.x-state.startX,state.y-state.startY)<7)return;
+  if(!state.active){
+    state.active=true;sectionSwipe=null;
+    state.handle.closest('.week-entry')?.classList.add('dragging');
+    state.ghost=document.createElement('div');state.ghost.className='week-drag-ghost';state.ghost.textContent=state.handle.dataset.title;
+    document.body.append(state.ghost);state.raf=requestAnimationFrame(weekDragTick);
+  }
+  e.preventDefault();weekDragHover(state);
+},{passive:false});
+document.addEventListener('pointerup',e=>{if(weekDrag?.pointer===e.pointerId){if(weekDrag.active){weekDrag.x=e.clientX;weekDrag.y=e.clientY;weekDragHover(weekDrag);}stopWeekDrag();}},{passive:true});
+document.addEventListener('pointercancel',e=>{if(weekDrag?.pointer===e.pointerId)stopWeekDrag(true);},{passive:true});
+document.addEventListener('lostpointercapture',e=>{if(weekDrag?.pointer===e.pointerId)stopWeekDrag(true);},{passive:true});
 let storyTouch = null;
 document.addEventListener('touchstart', e=>{if(e.target.closest('#recap-stage')&&e.touches.length===1) storyTouch=[e.touches[0].clientX,e.touches[0].clientY];}, {passive:true});
 document.addEventListener('touchend',e=>{if(!storyTouch)return;const t=e.changedTouches[0],dx=t.clientX-storyTouch[0],dy=t.clientY-storyTouch[1];storyTouch=null;if(ui.view==='wrapped'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)A.wrapStep({dataset:{v:dx<0?'1':'-1'}});},{passive:true});

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from './logic.js';
 import { workoutFor, phaseFor, trainedMuscles } from './plan.js';
+import {dailyProgress,annualRecap,archivedYears,revealDay} from './recap.js';
 
 const e = (date, time, place) => ({ id: date + time, type: 'poop', date, time, place });
 const data = [e('2026-12-31', '23:59', 'A'), e('2027-01-01', '00:00', 'A'), e('2027-01-31', '23:59', 'a'), e('2027-02-01', '08:00', 'B'), e('2027-12-31', '23:59', 'B'), e('2028-01-01', '00:00', 'C')];
@@ -11,10 +12,11 @@ test('month totals open only after the month ends', () => {
   assert.equal(L.monthClosed(2027, 0, new Date(2027, 0, 31, 23, 59, 59)), false);
   assert.equal(L.monthClosed(2027, 0, new Date(2027, 1, 1)), true);
 });
-test('wrapped is sealed until local midnight and excludes other years', () => {
+test('wrapped is hidden until December 31 local midnight and excludes other years', () => {
   assert.equal(L.wrapped(data, 2026, new Date(2027,0,1)), null);
   assert.equal(L.yearUnlocked(2026, new Date(2028,0,1)),false);
-  assert.equal(L.wrapped(data, 2027, new Date(2027, 11, 31, 23, 59, 59)), null);
+  assert.equal(L.wrapped(data, 2027, new Date(2027, 11, 30, 23, 59, 59)), null);
+  assert.equal(L.wrapped(data, 2027, new Date(2027, 11, 31, 0, 0)).total,4);
   const w = L.wrapped(data, 2027, new Date(2028, 0, 1));
   assert.equal(w.total, 4);
   assert.equal(w.days, 365);
@@ -299,13 +301,16 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.ok(el('#s-today > .scene').classList.contains('canoe-night'));
     mod.syncAtmosphere();
     assert.ok(!el('#s-today > .scene').classList.contains('canoe-night'));
-    go('logs'); assert.match(view(),/Opens January 1, 2028/);
+    go('logs'); assert.doesNotMatch(view(),/data-a="wrapped"|Opens January|Wrapped/);
     assert.ok(!/habit tracker/i.test(view()));
     go('today');
     await mod.A.water({dataset:{d:'2027-01-04',v:'16'}});
     assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1);
     assert.match(view(),/16<small> \/ 80 oz/);
     assert.match(view(),/class="scene"[^>]*aria-hidden="true"/);
+    assert.match(view(),/class="daily-task-bar card"/);
+    assert.ok(view().indexOf('class="daily-task-bar card"')>view().indexOf('id="s-today"'));
+    assert.ok(view().indexOf('class="daily-task-bar card"')<view().indexOf('class="page-nav-wrap"'));
     assert.doesNotMatch(view(),/class="scene[^"]*canoe-celebrating/);
     await mod.A.water({dataset:{d:'2027-01-03',v:'32'}});
     assert.equal(mod.R.filter(r=>r.type==='water'&&r.date==='2027-01-04').length,1); // historical logging must ask first
@@ -340,7 +345,7 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/January’s total unseals/);
     mod.ui.year=2026;mod.render();
     assert.doesNotMatch(view(),/2026 Wrapped/);
-    assert.match(view(),/2027 Wrapped/);
+    assert.doesNotMatch(view(),/2027 Wrapped|data-a="wrapped"/);
     mod.A.wrapped({dataset:{y:'2026'}});
     assert.equal(mod.ui.view,'logs');
     go('today');
@@ -359,7 +364,10 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/Sample Birthday/);
     assert.doesNotMatch(view(),/data-a="done" data-id="birthday:/);
     assert.doesNotMatch(view(),/Upload.*Calendar/);
-    assert.equal(mod.V.plan().includes('Manual plan'),false);
+    mod.ui.days.plan=null;
+    assert.equal(mod.V.plan().includes('Manual plan'),true);
+    assert.equal((mod.V.plan().match(/data-week-day=/g)||[]).length,7);
+    assert.doesNotMatch(mod.V.plan(),/data-a="addGoal"|>Goals</);
     assert.match(mod.V.plan(),/Sample Birthday/);
     assert.doesNotMatch(mod.V.plan(),/data-a="done"/);
     assert.match(view(),/Checklist/);
@@ -389,6 +397,73 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(mod.V.coaching(),/Two touch/);
     assert.match(mod.V.coaching(),/Small sided/);
     assert.doesNotMatch(mod.V.plan(),/Previous match/);
+    // A work shift and soccer entry share the same weekly calendar without
+    // becoming checklist tasks, and moves update the underlying records.
+    go('plan');mod.A.jumpToday();
+    assert.match(view(),/Jan 4 – Jan 10, 2027/);
+    assert.match(view(),/data-a="addWork"/);assert.match(view(),/data-a="addCoach"/);
+    mod.A.calendarAdd({dataset:{d:'2027-01-06'}});
+    assert.match(el('#sheet').innerHTML,/data-d="2027-01-06"/);
+    mod.A.addWork({dataset:{d:'2027-01-06'}});
+    assert.match(el('#sheet').innerHTML,/Work shift/);
+    assert.match(el('#sheet').innerHTML,/name="date" type="date" value="2027-01-06"/);
+    await mod.SUBMIT.record({title:'Cafe shift',date:'2027-01-06',time:'09:00',endTime:'17:00',location:'Cafe'});
+    const shift=mod.R.find(r=>r.title==='Cafe shift');
+    assert.equal(shift.category,'work');assert.equal(shift.kind,'event');
+    assert.match(view(),/kind-work/);
+    await mod.A.done({dataset:{id:shift.id}});assert.equal(mod.R.find(r=>r.id===shift.id).done,false);
+    mod.A.calendarMoveSheet({dataset:{id:shift.id,origin:'2027-01-06'}});
+    await mod.SUBMIT.calendarMove({date:'2027-01-07'});
+    assert.equal(mod.R.find(r=>r.id===shift.id).date,'2027-01-07');
+    assert.equal(mod.R.find(r=>r.id===shift.id).endTime,'17:00');
+    mod.A.addCoach({dataset:{d:'2027-01-08'}});
+    await mod.SUBMIT.record({team:'U13 Premier',kind:'Game',title:'Friday game',opponent:'Sample FC',score:'',date:'2027-01-08',time:'16:00',notes:'Note'});
+    const game=mod.R.find(r=>r.title==='Friday game');
+    assert.match(view(),/Sample FC/);assert.match(mod.V.coaching(),/Sample FC/);
+    await mod.A.calendarMove({dataset:{id:game.id,origin:'2027-01-08',d:'2027-01-09'}});
+    assert.equal(mod.R.find(r=>r.id===game.id).date,'2027-01-09');
+    assert.equal(mod.R.filter(r=>r.title==='Friday game').length,1);
+    assert.match(mod.V.coaching(),/Sat, Jan 9/);
+    // Run the real grip pointer handlers with a simulated touch drop.
+    set('requestAnimationFrame',()=>1);set('cancelAnimationFrame',()=>{});
+    const touched=new Set(),classList={add:x=>touched.add(x),remove:x=>touched.delete(x)};
+    const entry={classList},dropCell={dataset:{weekDay:'2027-01-10'},classList};
+    const ghost={style:{},remove(){touched.add('ghost-removed');}};
+    document.createElement=()=>ghost;
+    document.body={append(){}};
+    document.elementFromPoint=()=>({closest:()=>dropCell});
+    const grip={dataset:{dragId:game.id,origin:'2027-01-09',title:'Friday game'},setPointerCapture(){touched.add('captured');},hasPointerCapture:()=>true,releasePointerCapture(){touched.add('released');},closest(sel){return sel==='.week-entry'?entry:sel.includes('data-drag-id')?this:null;}};
+    const drag={target:grip,isPrimary:true,button:0,pointerId:8,clientX:250,clientY:400,preventDefault(){}};
+    listeners.get('pointerdown').forEach(fn=>fn(drag));
+    listeners.get('pointermove').forEach(fn=>fn({...drag,clientY:520}));
+    assert.ok(touched.has('drop-target'));
+    listeners.get('pointerup').forEach(fn=>fn({...drag,clientY:520}));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(mod.R.find(r=>r.id===game.id).date,'2027-01-10');
+    assert.equal(mod.R.find(r=>r.id===game.id).notes,'Note');
+    assert.equal(mod.R.filter(r=>r.id===game.id).length,1);
+    assert.ok(touched.has('captured')&&touched.has('released')&&touched.has('ghost-removed'));
+    assert.ok(!touched.has('drop-target'));
+    assert.match(mod.V.coaching(),/Sun, Jan 10/);
+
+    mod.A.addTask({dataset:{d:'2027-01-04'}});
+    await mod.SUBMIT.record({title:'Walk the dog',date:'2027-01-04',time:'',priority:'no'});
+    const task=mod.R.find(r=>r.title==='Walk the dog');
+    globalThis.__horizonFixtureNow=new Date(2027,0,6,9,30);
+    mod.A.jumpToday();
+    const week=view();
+    assert.match(week,/data-week-day="2027-01-06"[\s\S]*?Walk the dog[\s\S]*?Carried forward/);
+    assert.equal((week.match(/<b>Walk the dog<\/b>/g)||[]).length,1);
+    go('today');assert.match(view(),/Walk the dog/);
+    assert.match(view(),new RegExp('data-a="done" data-id="'+task.id+'"'));
+    await mod.A.done({dataset:{id:task.id}});
+    assert.equal(mod.R.find(r=>r.id===task.id).date,'2027-01-06');
+    assert.equal(mod.R.find(r=>r.id===task.id).done,true);
+    globalThis.__horizonFixtureNow=new Date(2027,0,7,9,30);mod.render();
+    assert.doesNotMatch(view(),/Walk the dog/);
+    assert.equal(mod.R.filter(r=>r.title==='Walk the dog').length,1);
+    globalThis.__horizonFixtureNow=new Date(2027,0,4,9,30);
+    mod.ui.days.plan=null;
     // Food entries are independent by day and survive backup validation.
     go('calories');
     assert.match(view(),/No food logged for this day/);
@@ -478,11 +553,32 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(mod.V.logs(),/January total: 3/);
     assert.equal((mod.V.logs().match(/class="row log-history-row not-solid-entry"/g)||[]).length,1);
     assert.doesNotMatch(mod.V.logs(),/entries marked not solid|<strong>1<\/strong>|[Nn]ot solid total/);
+    go("logs");
     mod.A.wrapped({dataset:{y:'2027'}});
-    assert.match(view(),/January 1, 2028/);
     assert.ok(!view().includes('recap-slide'));
-    globalThis.__horizonFixtureNow=new Date(2028,0,1,0,0);
-    mod.A.wrapped({dataset:{y:'2027'}});
+    assert.equal(mod.ui.view,'logs');
+    mod.A.wrapped({dataset:{y:'2027',kind:'annual'}});
+    assert.equal(mod.ui.view,'logs');
+    go('settings');assert.doesNotMatch(view(),/Year-end archive|data-a="wrapped"/);
+    go('today');assert.doesNotMatch(view(),/data-a="wrapped"/);
+    globalThis.__horizonFixtureNow=new Date(2027,11,30,23,59,59);mod.render();
+    assert.doesNotMatch(view(),/data-a="wrapped"/);
+    globalThis.__horizonFixtureNow=new Date(2027,11,31,0,0);mod.render();
+    assert.match(view(),/data-kind="annual" data-y="2027"/);
+    mod.A.wrapped({dataset:{y:'2027',kind:'annual'}});
+    assert.match(view(),/Your year in Horizon/);
+    assert.match(view(),/1\/12/);
+    for(const heading of ['Water','Steps','Gym','Weigh-ins','Sleep','Calories','Calendar &amp; tasks','Coaching','Trips','Money','Log']){
+      mod.A.wrapStep({dataset:{v:'1'}});
+      // Escape() uses numeric entities for punctuation; compare the rendered title broadly.
+      const safe=heading==='Calendar &amp; tasks'?'Calendar ':heading;
+      assert.ok(view().includes(safe),heading);
+    }
+    assert.match(view(),/12\/12/);
+    assert.match(view(),/Open detailed Log Wrapped/);
+    go('logs');mod.ui.year=2027;mod.render();
+    assert.match(view(),/data-kind="log" data-y="2027"/);
+    mod.A.wrapped({dataset:{y:'2027',kind:'log'}});
     assert.match(view(),/<strong>3<\/strong>/);
     mod.A.wrapStep({dataset:{v:'1'}});
     assert.match(view(),/Month by month/);
@@ -491,6 +587,12 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.match(view(),/11\/11/);
     mod.A.wrapStep({dataset:{v:'-10'}});
     assert.match(view(),/1\/11/);
+    globalThis.__horizonFixtureNow=new Date(2028,0,1,0,0);
+    go('today');assert.doesNotMatch(view(),/data-a="wrapped"/);
+    go('logs');assert.doesNotMatch(view(),/data-a="wrapped"/);
+    go('settings');assert.match(view(),/Year-end archive/);
+    assert.match(view(),/data-kind="annual" data-y="2027"/);
+    assert.match(view(),/data-kind="log" data-y="2027"/);
     mod.A.sections();
     assert.doesNotMatch(el('#sheet').innerHTML,/Journal/);
     assert.match(el('#sheet').innerHTML,/All sections/);
@@ -539,11 +641,12 @@ test('offline update activates only after all new files cache successfully and p
     assert.ok(files.some(f=>f.url==='./couple-boat.png'));
     assert.ok(files.some(f=>f.url==='./couple-boat-night.png'));
     assert.ok(files.some(f=>f.url==='./app.js'));
+    assert.ok(files.some(f=>f.url==='./recap.js'));
     assert.ok(files.every(f=>f.options.cache==='reload'));
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v33');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','horizon-v33','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v34');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','horizon-v33','horizon-v34','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -554,7 +657,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','delete:horizon-v32','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','delete:horizon-v32','delete:horizon-v33','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -570,7 +673,7 @@ test('trip countdown compares local calendar dates, including leap days and DST'
 
 test('Not solid counts only flagged entries in the unlocked annual recap, including legacy backups',()=>{
   const rows=[{...e('2027-01-01','08:00','A'),notSolid:true},{...e('2027-02-01','09:00','B'),notSolid:false},e('2027-12-31','12:00','C'),{...e('2028-01-01','08:00','A'),notSolid:true}];
-  assert.equal(L.wrapped(rows,2027,new Date(2027,11,31,23,59,59)),null);
+  assert.equal(L.wrapped(rows,2027,new Date(2027,11,30,23,59,59)),null);
   const stats=L.wrapped(rows,2027,new Date(2028,0,1));
   assert.equal(stats.total,3);assert.equal(stats.notSolid,1);assert.deepEqual(stats.months.slice(0,2),[1,1]);
   assert.equal(L.wrapped(rows,2028,new Date(2029,0,1)).notSolid,1);
@@ -700,4 +803,112 @@ test('keeps the darker Home Screen icon and caches the original canoe artwork',a
   assert.equal(art.readUInt32BE(16),1536);assert.equal(art.readUInt32BE(20),1024);
  }
  assert.ok(!sw.includes('./canoe.js'));
+});
+
+test('daily progress is water-only before gym starts and combines partial categories after start',()=>{
+  const date='2027-01-04',pre='2027-01-03',settings={waterGoal:80,stepGoal:10000,calorieGoal:2200};
+  const gym=workoutFor(date).items;
+  const after=[
+    {type:'water',date,oz:40},
+    {type:'steps',id:'steps-'+date,date,count:5000,goal:10000},
+    {type:'gym',id:'gym-'+date,date,done:[gym[0].name,gym[1].name,'unknown',gym[0].name]},
+    {type:'item',date,kind:'task',done:true,title:'Task 1'},
+    {type:'item',date,kind:'task',done:false,title:'Task 2'},
+    {type:'item',date,kind:'event',done:true,title:'Event'},
+    {type:'item',date,kind:'task',category:'holiday',done:true,title:'Holiday'},
+    {type:'item',date,kind:'task',category:'birthday',done:true,title:'Birthday'},
+    {type:'item',date,kind:'task',source:'apple-calendar',done:true,title:'Import'},
+    {type:'calorie',date,time:'12:00',name:'Food',meal:'Lunch',calories:2300}
+  ];
+  const before=after.map(r=>({...r,date:pre,id:r.id?.replace(date,pre)}));
+  const p=dailyProgress([...before,...after],settings,pre);
+  assert.deepEqual(p.parts.map(r=>r.key),['water']);assert.equal(p.percent,50);
+  const q=dailyProgress([...before,...after],settings,date);
+  assert.deepEqual(q.parts.map(r=>r.key),['water','steps','gym','tasks','calories']);
+  assert.equal(q.units,7);assert.equal(q.parts[2].current,2);assert.equal(q.parts[3].total,3);
+  assert.equal(q.parts[4].status,'Above target');
+  assert.equal(q.parts[4].fraction,1); // food logging, not intake, is completion
+  assert.equal(q.percent,Math.round((.5+.5+2/gym.length+1+1)/7*100));
+  for(const calories of [0,1800,2200,3000]){
+    const v=dailyProgress([...before,...after.map(r=>r.type==='calorie'?{...r,calories}:r)],settings,date);
+    assert.equal(v.percent,q.percent);
+  }
+  const rest=dailyProgress([],settings,'2027-01-07');
+  assert.deepEqual(rest.parts.map(r=>r.key),['water','steps','calories']);
+  assert.equal(rest.percent,0);
+  assert.deepEqual(dailyProgress([],{waterGoal:80},'2027-01-07').parts.map(r=>r.key),['water','steps']);
+  assert.equal(dailyProgress([{type:'water',date:pre,oz:79.9}],settings,pre).percent,99);
+  assert.equal(dailyProgress([{type:'water',date:pre,oz:160}],settings,pre).percent,100);
+});
+
+test('annual recap is date-gated, year-scoped, and covers saved data across sections',()=>{
+ const date='2027-01-04',items=workoutFor(date).items;
+ const rows=[
+   {type:'water',date,oz:16},{type:'water',date,oz:32},{type:'water',date:'2027-02-01',oz:32},
+   {type:'water',date:'2026-12-31',oz:100},{type:'water',date:'2028-01-01',oz:100},
+   {type:'day',date,sleep:90,sleepMinutes:480},{type:'day',date:'2027-01-05',sleep:70},
+   {type:'steps',date,count:10000,goal:10000},{type:'steps',date:'2027-01-05',count:5000,goal:10000},{type:'steps',date:'2027-01-06',count:null,goal:10000},
+   {type:'gym',date,done:items.map(i=>i.name)},{type:'workout',date:'2027-01-05',exercise:'Bike'},
+   {type:'weight',date,lb:190},{type:'weight',date:'2027-06-01',lb:185},
+   {type:'item',date,kind:'task',done:true},{type:'item',date,kind:'task',done:false},
+   {type:'item',date,kind:'event',category:'holiday'},{type:'item',date:'2026-02-01',kind:'event',category:'birthday',repeatYearly:true},
+   {type:'item',date,kind:'event'},{type:'item',date,kind:'event',category:'work',time:'09:00',endTime:'17:00'},{type:'item',date,kind:'event',source:'apple-calendar'},
+   {type:'goal',date,milestones:[{t:'A',done:true},{t:'B',done:false}]},
+   {type:'calorie',date,time:'12:00',name:'Meal',meal:'Lunch',calories:500},
+   {type:'coach',date,kind:'Practice',team:'U11 Premier'},{type:'coach',date,kind:'Game',team:'U13 Premier'},
+   {type:'trip',start:'2026-12-31',end:'2027-01-02',name:'One'},
+   {type:'trip',start:'2027-01-02',end:'2027-01-03',name:'Two'},
+   {type:'money',date,kind:'income',amount:10000},{type:'money',date,kind:'expense',amount:2000,category:'Food'},
+   e(date,'08:00','Home'),{...e(date,'12:00','Home'),notSolid:true}
+ ];
+ const before=new Date(2027,11,30,23,59,59),at=new Date(2027,11,31,0,0);
+ assert.equal(annualRecap(rows,2027,before),null);
+ assert.equal(annualRecap(rows,2026,at),null);
+ assert.deepEqual(archivedYears(rows,before),[]);
+ assert.equal(revealDay(before),false);assert.equal(revealDay(at),true);
+ const a=annualRecap(rows,2027,at);
+ assert.deepEqual(a.water,{total:80,days:2,entries:3,average:40,gallons:.625});
+ assert.equal(a.steps.total,15000);assert.equal(a.steps.average,7500);assert.equal(a.steps.goalDays,1);assert.equal(a.steps.goalRecords,2);
+ assert.equal(a.gym.full,1);assert.equal(a.gym.days,2);assert.equal(a.gym.checks,items.length);
+ assert.deepEqual(a.weight,{count:2,first:190,last:185,change:-5});
+ assert.equal(a.sleep.nights,2);assert.equal(a.sleep.scoreAverage,80);assert.equal(a.sleep.minutesAverage,480);
+ assert.deepEqual(a.calories,{entries:1,days:1,total:500,average:500});
+ assert.deepEqual(a.plan,{events:1,work:1,workMinutes:480,holidays:1,birthdays:1,tasks:2,done:1,goals:1,milestones:2,milestonesDone:1});
+ assert.equal(a.coaching.practices,1);assert.equal(a.coaching.games,1);
+ assert.deepEqual(a.travel,{trips:2,days:3,places:['One','Two']});
+ assert.equal(a.money.net,8000);assert.equal(a.money.categories[0][0],'Food');
+ assert.deepEqual(a.log,{total:2,days:1,places:1}); // NS total only in detailed log recap
+ assert.deepEqual(archivedYears(rows,at),[2027]);
+ assert.deepEqual(archivedYears(rows,new Date(2028,0,1)),[2027]);
+ const empty=annualRecap([],2028,new Date(2028,11,31));
+ assert.equal(empty.days,366);assert.equal(empty.sleep.minutesAverage,null);assert.equal(empty.calories.average,null);
+});
+
+test('weekly calendar rolls overdue tasks to today and never duplicates or drags fixed holidays',()=>{
+ const pending={id:'t',type:'item',kind:'task',title:'Walk the dog',date:'2027-01-01',done:false};
+ const event={id:'e',type:'item',kind:'event',title:'Appointment',date:'2027-01-03',time:'10:00',end:'2027-01-04'};
+ const work={id:'w',type:'item',kind:'event',category:'work',title:'Work',date:'2027-01-04',time:'09:00',endTime:'17:00'};
+ const coach={id:'c',type:'coach',team:'U11 Premier',date:'2027-01-04',time:'16:00',kind:'Practice',drills:[],notes:'Passing'};
+ const trip={id:'p',type:'trip',start:'2027-01-05',end:'2027-01-07',name:'Trip'};
+ const holiday={id:'h',type:'item',kind:'event',category:'holiday',date:'2027-01-04'};
+ const birthday={id:'b',type:'item',kind:'event',category:'birthday',repeatYearly:true,date:'2026-01-04'};
+ const rows=[pending,event,work,coach,trip,holiday,birthday];
+ assert.deepEqual(L.calendarRecordsOn(rows,'2027-01-01','2027-01-04'),[]);
+ assert.equal(L.calendarRecordsOn(rows,'2027-01-04','2027-01-04').length,6);
+ assert.equal(L.calendarRecordsOn(rows,'2027-01-05','2027-01-05').filter(r=>r.id==='t').length,1);
+ assert.equal(L.calendarRecordsOn(rows,'2027-01-04','2027-01-05').some(r=>r.id==='t'),false);
+ const done=L.completeTask(pending,'2027-01-05');
+ assert.deepEqual(done,{...pending,date:'2027-01-05',done:true});
+ assert.equal(L.calendarRecordsOn([done],'2027-01-06','2027-01-06').length,0);
+ assert.equal(L.calendarRecordsOn([done],'2027-01-05','2027-01-06').length,1);
+ assert.equal(L.completeTask(event,'2027-01-04'),null);
+ assert.equal(L.moveCalendarRecord(pending,'2027-01-04','2027-01-02','2027-01-04'),null);
+ assert.equal(L.moveCalendarRecord(pending,'2027-01-04','2027-01-07','2027-01-04').date,'2027-01-07');
+ assert.deepEqual(L.moveCalendarRecord(event,'2027-01-04','2027-01-06','2027-01-04'),{...event,date:'2027-01-05',end:'2027-01-06'});
+ assert.deepEqual(L.moveCalendarRecord(work,'2027-01-04','2027-01-08','2027-01-04'),{...work,date:'2027-01-08'});
+ assert.deepEqual(L.moveCalendarRecord(coach,'2027-01-04','2027-01-09','2027-01-04'),{...coach,date:'2027-01-09'});
+ assert.deepEqual(L.moveCalendarRecord(trip,'2027-01-06','2027-01-08','2027-01-04'),{...trip,start:'2027-01-07',end:'2027-01-09'});
+ assert.equal(L.moveCalendarRecord(holiday,'2027-01-04','2027-01-05','2027-01-04'),null);
+ assert.equal(L.moveCalendarRecord(birthday,'2027-01-04','2027-01-05','2027-01-04'),null);
+ assert.equal(L.moveCalendarRecord(coach,'2027-01-03','2027-01-06','2027-01-04'),null);
 });
