@@ -161,11 +161,11 @@ export function eventOccursOn(event,date) {
   if(event.repeatYearly&&event.kind==='event')return date>=event.date&&date.slice(5)===event.date.slice(5);
   return event.date===date||event.date<date&&!!event.end&&date<=event.end;
 }
-// Pending checklist tasks show on their due date or today's local date,
-// whichever is later. No duplicate records or background timers are required.
+// Unfinished non-priority tasks appear on their due date or today, whichever
+// is later. Priorities stay on the planned date unless manually rescheduled.
 export const isChecklistTask = r => r?.type==='item'&&r.kind==='task'&&!isImportedCalendar(r)&&!['holiday','birthday'].includes(r.category);
 export function taskDate(r,today) {
-  return isChecklistTask(r)&&!r.done&&r.date<today?today:r.date;
+  return isChecklistTask(r)&&r.priority!==true&&!r.done&&r.date<today?today:r.date;
 }
 export function calendarRecordsOn(records,date,today) {
   return records.filter(r=>{

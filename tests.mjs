@@ -453,9 +453,33 @@ test('dashboard, quick logging, historical water and wrapped routes smoke test',
     assert.ok(!touched.has('drop-target'));
     assert.match(mod.V.coaching(),/Sun, Jan 10/);
 
+    const dayKey='2027-01-04';
+    const liveProgress=()=>dailyProgress(mod.R,mod.S,dayKey);
+    const readPercent=()=>Number(view().match(/class="daily-task-track"[^>]*aria-valuenow="(\d+)"/)[1]);
+    const baseProgress=liveProgress();
+    assert.ok(baseProgress.percent>0);
+    assert.equal(readPercent(),baseProgress.percent);
+    mod.A.addTask({dataset:{d:dayKey}});
+    await mod.SUBMIT.record({title:'Priority test',date:dayKey,time:'',priority:'yes'});
+    const important=mod.R.find(r=>r.title==='Priority test');
+    assert.equal(important.priority,true);
+    assert.equal(liveProgress().units,baseProgress.units+1);
+    assert.ok(readPercent()<baseProgress.percent);
+    assert.equal(readPercent(),liveProgress().percent);
+    await mod.A.done({dataset:{id:important.id}});
+    assert.ok(readPercent()>=baseProgress.percent);
+    mod.A.editItem({dataset:{id:important.id}});
+    await mod.SUBMIT.record({title:'Priority test',date:dayKey,time:'',priority:'no'});
+    assert.equal(liveProgress().units,baseProgress.units);
+    assert.equal(readPercent(),baseProgress.percent);
+    mod.A.editItem({dataset:{id:important.id}});
+    await mod.A.delete();
+
     mod.A.addTask({dataset:{d:'2027-01-04'}});
     await mod.SUBMIT.record({title:'Walk the dog',date:'2027-01-04',time:'',priority:'no'});
     const task=mod.R.find(r=>r.title==='Walk the dog');
+    assert.equal(liveProgress().units,baseProgress.units);
+    assert.equal(readPercent(),baseProgress.percent);
     globalThis.__horizonFixtureNow=new Date(2027,0,6,9,30);
     mod.A.jumpToday();
     const week=view();
@@ -653,7 +677,7 @@ test('offline update activates only after all new files cache successfully and p
     if(failure)throw new Error('Incomplete download');
   }};
   const self={addEventListener:(name,fn)=>events[name]=fn,skipWaiting:async()=>calls.push('skipWaiting'),clients:{claim:async()=>calls.push('claim')}};
-  const caches={open:async key=>{assert.equal(key,'horizon-v36');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','horizon-v33','horizon-v34','horizon-v35','horizon-v36','another-app'],delete:async key=>calls.push('delete:'+key)};
+  const caches={open:async key=>{assert.equal(key,'horizon-v37');return cache;},keys:async()=>['horizon-v9','horizon-v10','horizon-v16','horizon-v17','horizon-v18','horizon-v19','horizon-v20','horizon-v21','horizon-v22','horizon-v23','horizon-v24','horizon-v25','horizon-v26','horizon-v27','horizon-v28','horizon-v29','horizon-v30','horizon-v31','horizon-v32','horizon-v33','horizon-v34','horizon-v35','horizon-v36','horizon-v37','another-app'],delete:async key=>calls.push('delete:'+key)};
   class Request {constructor(url,options){this.url=url;this.options=options;}}
   runInNewContext(source,{self,caches,Request});
   const dispatch=type=>{let result;events[type]({waitUntil:p=>result=p});return result;};
@@ -664,7 +688,7 @@ test('offline update activates only after all new files cache successfully and p
   await dispatch('install');
   assert.deepEqual(calls,['cache','skipWaiting']);
   await dispatch('activate');
-  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','delete:horizon-v32','delete:horizon-v33','delete:horizon-v34','delete:horizon-v35','claim']);
+  assert.deepEqual(calls,['cache','skipWaiting','delete:horizon-v9','delete:horizon-v10','delete:horizon-v16','delete:horizon-v17','delete:horizon-v18','delete:horizon-v19','delete:horizon-v20','delete:horizon-v21','delete:horizon-v22','delete:horizon-v23','delete:horizon-v24','delete:horizon-v25','delete:horizon-v26','delete:horizon-v27','delete:horizon-v28','delete:horizon-v29','delete:horizon-v30','delete:horizon-v31','delete:horizon-v32','delete:horizon-v33','delete:horizon-v34','delete:horizon-v35','delete:horizon-v36','claim']);
 });
 
 test('trip countdown compares local calendar dates, including leap days and DST',()=>{
@@ -812,31 +836,31 @@ test('keeps the darker Home Screen icon and caches the original canoe artwork',a
  assert.ok(!sw.includes('./canoe.js'));
 });
 
-test('daily progress is water-only before gym starts and combines partial categories after start',()=>{
+test('day progress includes water and priorities before gym starts and separate categories after start',()=>{
   const date='2027-01-04',pre='2027-01-03',settings={waterGoal:80,stepGoal:10000,calorieGoal:2200};
   const gym=workoutFor(date).items;
   const after=[
     {type:'water',date,oz:40},
     {type:'steps',id:'steps-'+date,date,count:5000,goal:10000},
     {type:'gym',id:'gym-'+date,date,done:[gym[0].name,gym[1].name,'unknown',gym[0].name]},
-    {type:'item',date,kind:'task',done:true,title:'Task 1'},
-    {type:'item',date,kind:'task',done:false,title:'Task 2'},
-    {type:'item',date,kind:'event',done:true,title:'Event'},
-    {type:'item',date,kind:'task',category:'holiday',done:true,title:'Holiday'},
-    {type:'item',date,kind:'task',category:'birthday',done:true,title:'Birthday'},
-    {type:'item',date,kind:'task',source:'apple-calendar',done:true,title:'Import'},
+    {type:'item',date,kind:'task',priority:true,done:true,title:'Task 1'},
+    {type:'item',date,kind:'task',priority:true,done:false,title:'Task 2'},
+    {type:'item',date,kind:'event',priority:true,done:true,title:'Event'},
+    {type:'item',date,kind:'task',priority:true,category:'holiday',done:true,title:'Holiday'},
+    {type:'item',date,kind:'task',priority:true,category:'birthday',done:true,title:'Birthday'},
+    {type:'item',date,kind:'task',priority:true,source:'apple-calendar',done:true,title:'Import'},
     {type:'calorie',date,time:'12:00',name:'Food',meal:'Lunch',calories:2300}
   ];
   const before=after.map(r=>({...r,date:pre,id:r.id?.replace(date,pre)}));
   const p=dailyProgress([...before,...after],settings,pre);
-  assert.deepEqual(p.parts.map(r=>r.key),['water']);assert.equal(p.percent,50);
+  assert.deepEqual(p.parts.map(r=>r.key),['water','task','task']);assert.equal(p.percent,50);
   const q=dailyProgress([...before,...after],settings,date);
-  assert.deepEqual(q.parts.map(r=>r.key),['water','steps','gym','weight','task','task','task','calories']);
-  assert.equal(q.units,8);assert.equal(q.parts[2].current,2);assert.equal(q.parts[3].fraction,0);
-  assert.deepEqual(q.parts.filter(r=>r.key==='task').map(r=>r.fraction),[0,1,0]);
+  assert.deepEqual(q.parts.map(r=>r.key),['water','steps','gym','weight','task','task','calories']);
+  assert.equal(q.units,7);assert.equal(q.parts[2].current,2);assert.equal(q.parts[3].fraction,0);
+  assert.deepEqual(q.parts.filter(r=>r.key==='task').map(r=>r.fraction),[1,0]);
   assert.equal(q.parts.at(-1).status,'Above target');
   assert.equal(q.parts.at(-1).fraction,1); // food logging, not intake, is completion
-  assert.equal(q.percent,Math.round((.5+.5+2/gym.length+1+1)/8*100));
+  assert.equal(q.percent,Math.round((.5+.5+2/gym.length+1+1)/7*100));
   assert.equal(q.finished,2);
   const weigh=dailyProgress([...before,...after,{type:'weight',date,lb:190}],settings,date);
   assert.equal(weigh.units,q.units);
@@ -856,12 +880,12 @@ test('daily progress is water-only before gym starts and combines partial catego
   assert.equal(dailyProgress([{type:'water',date:pre,oz:160}],settings,pre).percent,100);
 });
 
-test('day progress has one segment per independent gym requirement and checklist task',()=>{
+test('day progress has one segment per independent gym requirement and priority task',()=>{
   const date='2027-01-04',settings={waterGoal:80,stepGoal:10000};
   const rows=[{type:'water',date,oz:80},{type:'steps',date,count:10000,goal:10000},
     {type:'gym',date,done:workoutFor(date).items.map(i=>i.name)},{type:'weight',date,lb:192},
-    {type:'item',kind:'task',date,done:true,title:'Walk dog'},
-    {type:'item',kind:'task',date,done:true,title:'Wash car'}];
+    {type:'item',kind:'task',date,priority:true,done:true,title:'Walk dog'},
+    {type:'item',kind:'task',date,priority:true,done:true,title:'Wash car'}];
   const p=dailyProgress(rows,settings,date);
   assert.equal(p.units,6);assert.equal(p.finished,6);assert.equal(p.percent,100);
   for(const key of ['gym','weight','steps']){
@@ -874,6 +898,32 @@ test('day progress has one segment per independent gym requirement and checklist
   assert.deepEqual(dailyProgress([],settings,'2027-01-03').parts.map(p=>p.key),['water']);
   assert.deepEqual(dailyProgress([],settings,'2027-01-07').parts.map(p=>p.key),['water','steps']);
   assert.deepEqual(dailyProgress([],settings,'2027-01-05').parts.map(p=>p.key),['water','steps','gym']);
+});
+
+test('adding priorities immediately lowers progress, ordinary tasks do not, and priority dates stay fixed',()=>{
+  const date='2027-01-01',tomorrow='2027-01-02',settings={waterGoal:80};
+  const water={id:'w',type:'water',date,oz:80};
+  const normal={id:'n',type:'item',kind:'task',date,priority:false,done:false,title:'Tidy up'};
+  const priority={id:'p',type:'item',kind:'task',date,priority:true,done:false,title:'Pay bill'};
+  const future={...priority,id:'f',date:tomorrow};
+  const progress=rows=>dailyProgress(rows,settings,date);
+  assert.equal(progress([water,normal,future]).percent,100);
+  assert.equal(progress([water,normal,priority,future]).units,2);
+  assert.equal(progress([water,normal,priority,future]).percent,50);
+  assert.equal(progress([water,normal,{...priority,done:true},future]).percent,100);
+  assert.equal(progress([water,normal,{...priority,priority:false},future]).percent,100);
+  assert.equal(progress([priority]).percent,0);
+  assert.equal(progress([water,normal,{...priority,date:tomorrow},future]).percent,100);
+  assert.equal(L.taskDate(normal,tomorrow),tomorrow);
+  assert.equal(L.taskDate(priority,tomorrow),date);
+  assert.deepEqual(L.calendarRecordsOn([normal,priority],date,tomorrow),[priority]);
+  assert.deepEqual(L.calendarRecordsOn([normal,priority],tomorrow,tomorrow),[normal]);
+  assert.equal(dailyProgress([priority,normal],settings,tomorrow).units,1);
+  assert.equal(L.moveCalendarRecord(priority,date,tomorrow,tomorrow).date,tomorrow);
+  assert.deepEqual(L.completeTask(priority,tomorrow),{...priority,done:true});
+  assert.deepEqual(L.completeTask(normal,tomorrow),{...normal,date:tomorrow,done:true});
+  const carried={...normal,date:'2026-12-31'};
+  assert.equal(progress([water,carried]).percent,100);
 });
 
 test('annual recap is date-gated, year-scoped, and covers saved data across sections',()=>{

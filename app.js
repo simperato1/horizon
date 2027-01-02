@@ -6,7 +6,7 @@ import { atmosphereVariables } from './theme.js';
 import { HOLIDAY_EVENTS } from './holidays.js';
 import { dailyProgress, annualRecap, archivedYears, revealDay } from './recap.js';
 
-const APP_RELEASE = '33';
+const APP_RELEASE = '34';
 const RECAP_SLIDE_COUNTS = {log:11,annual:12};
 let swRegistration = null, updateReady = false, updateStatus = '', checkingUpdates = false;
 function updateLabel(){
@@ -370,7 +370,7 @@ const calendarAdds = d => `<div class="week-add-actions"><button data-a="addEven
 function calendarLabel(r) {
   if(r.type==='trip')return {kind:'trip',label:r.name,detail:'Trip',action:'editTrip'};
   if(r.type==='coach')return {kind:'soccer',label:(r.team?r.team+' · ':'')+(r.opponent||r.title||r.kind||'Session'),detail:(r.kind==='Match'?'Game':r.kind||'Session')+(r.time?' · '+clock(r.time):''),action:'editCoach'};
-  if(L.isChecklistTask(r))return {kind:'task',label:r.title,detail:(r.done?'Complete':r.date<today()?'Carried forward':'Task')+(r.time?' · '+clock(r.time):''),action:'editItem'};
+  if(L.isChecklistTask(r))return {kind:'task',label:r.title,detail:(r.done?'Complete':r.priority===true?'Priority':r.date<today()?'Carried forward':'Task')+(r.time?' · '+clock(r.time):''),action:'editItem'};
   const kind=r.category==='work'?'work':r.category==='holiday'||r.category==='birthday'?'holiday':'event';
   return {kind,label:r.title,detail:(kind==='work'?'Work · ':kind==='holiday'?(r.category==='birthday'?'Birthday · ':'Holiday · '):'')+eventTime(r),action:'editItem'};
 }

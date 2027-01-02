@@ -31,19 +31,21 @@ export function dailyProgress(records, settings, date) {
       const logged=rows.some(r=>r.type==='weight'&&validAmount(r.lb)&&r.lb>0);
       parts.push({key:'weight',label:'Weigh-in',current:Number(logged),total:1,fraction:Number(logged)});
     }
-    const tasks = records.filter(r=>userTask(r)&&L.taskDate(r,date)===date);
-    for(const task of tasks) {
-      const done=Number(task.done===true);
-      parts.push({key:'task',id:task.id,label:task.title||'Task',current:done,total:1,fraction:done});
-    }
-    // Food logging is a neutral check. A target comparison is information,
-    // not a point for consuming less, and no intake can reduce completion.
-    if(L.validCalorieGoal(settings.calorieGoal)) {
-      const food=rows.filter(r=>r.type==='calorie'&&L.validCalorieRecord(r));
-      const total=sum(food,r=>r.calories),goal=settings.calorieGoal;
-      parts.push({key:'calories',label:'Calories',current:total,total:goal,fraction:food.length?1:0,
-        status:!food.length?'Not logged':total===goal?'At target':total<goal?'Below target':'Above target'});
-    }
+  }
+  // Priorities affect the day from the moment they are scheduled, including
+  // before the gym plan starts. Ordinary tasks never affect day progress.
+  const tasks = records.filter(r=>userTask(r)&&r.priority===true&&L.taskDate(r,date)===date);
+  for(const task of tasks) {
+    const done=Number(task.done===true);
+    parts.push({key:'task',id:task.id,label:task.title||'Task',current:done,total:1,fraction:done});
+  }
+  // Food logging is a neutral check. A target comparison is information,
+  // not a point for consuming less, and no intake can reduce completion.
+  if(date>=START&&L.validCalorieGoal(settings.calorieGoal)) {
+    const food=rows.filter(r=>r.type==='calorie'&&L.validCalorieRecord(r));
+    const total=sum(food,r=>r.calories),goal=settings.calorieGoal;
+    parts.push({key:'calories',label:'Calories',current:total,total:goal,fraction:food.length?1:0,
+      status:!food.length?'Not logged':total===goal?'At target':total<goal?'Below target':'Above target'});
   }
   // Each displayed segment has equal weight; optional logging is
   // never scored by the amount eaten or the number on the scale.
